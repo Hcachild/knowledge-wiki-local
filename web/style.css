@@ -1484,3 +1484,7 @@ body.vibe-body { overflow: hidden; height: 100vh; }
 
 .paste-sheet { width: min(680px, 100%); }
 .paste-body { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: transparent !important; margin-top: 16px; }
+
+/* only freshly streamed steps play the entrance animation; static/historical and incremental updates must not flash */
+.step { animation: none; }
+.step.fresh { animation: stepIn 0.22s ease both; }

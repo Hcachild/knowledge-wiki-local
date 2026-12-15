@@ -542,14 +542,12 @@
     </div>`;
   }
 
-  function ingestLogStepsHtml(log, running, phase) {
-    const lines = (log || []).filter((l) => String(l).trim());
-    const rows = lines.map((line, i) => {
-      const raw = String(line).trim();
-      const ok = !raw.startsWith('✗');
-      const text = raw.replace(/^[▸✓✗]\s*/, '');
-      const short = text.length > 86 ? text.slice(0, 86) + '…' : text;
-      return `<div class="step ingest-step">
+  function ingestStepRowHtml(line, i, fresh = false) {
+    const raw = String(line).trim();
+    const ok = !raw.startsWith('✗');
+    const text = raw.replace(/^[▸✓✗]\s*/, '');
+    const short = text.length > 86 ? text.slice(0, 86) + '…' : text;
+    return `<div class="step ingest-step${fresh ? ' fresh' : ''}">
         <button class="step-head" type="button">
           <span class="step-dot ${ok ? 'ok' : 'fail'}"></span>
           <span class="step-no">STEP ${String(i + 1).padStart(2, '0')}</span>
@@ -559,17 +557,25 @@
         </button>
         <div class="step-body"><pre class="step-preview">${esc(raw)}</pre></div>
       </div>`;
-    }).join('');
-    const liveRow = running ? `<div class="step ingest-step live-step">
+  }
+
+  function liveStepRowHtml(phase = '') {
+    return `<div class="step ingest-step live-step" data-live="1">
         <div class="step-head">
           <span class="step-dot running"></span>
           <span class="step-no">NOW</span>
           <span class="step-tool ingest-step-title">${esc(phase || '执行中…')}</span>
           <span class="step-status running">进行中</span>
         </div>
-      </div>` : '';
+      </div>`;
+  }
+
+  function ingestLogStepsHtml(log, running, phase) {
+    const lines = (log || []).filter((l) => String(l).trim());
+    const rows = lines.map((line, i) => ingestStepRowHtml(line, i)).join('');
+    const liveRow = running ? liveStepRowHtml(phase) : '';
     const count = lines.length + (running ? 1 : 0);
-    return `<div class="steps ingest-steps"><div class="steps-title">解析流程 · ${count} 步${running ? ' · 实时运行中' : ''}</div>${rows}${liveRow}</div>`;
+    return `<div class="steps ingest-steps"><div class="steps-title">解析流程 · ${count} 步${running ? ' · 实时运行中' : ''}</div><div class="ingest-step-list" data-log-count="${lines.length}">${rows}${liveRow}</div></div>`;
   }
 
   function ingestProgressPct(phase, status) {
@@ -599,8 +605,8 @@
       const pct = ingestProgressPct(phase, 'running');
       finalHtml = `<div class="final-card running-card">
         <div class="final-kicker">运行中</div>
-        <div class="job-bar"><i style="width:${pct}%"></i></div>
-        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在执行：${esc(phase || '准备中')}…</div>
+        <div class="job-bar"><i class="live-bar" style="width:${pct}%"></i></div>
+        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> <span class="live-phase-text">正在执行：${esc(phase || '准备中')}…</span></div>
       </div>`;
     } else if (jobState === 'error') {
       finalHtml = `<div class="final-card error-card">
@@ -643,11 +649,59 @@
           ${docErrorChipsHtml(errors)}
         </div>
       </div>
-      <div class="msg assistant">
+      <div class="msg assistant ingest-assistant" data-msg-id="${esc(m.id || '')}" data-job-id="${esc(m.job_id || '')}">
         <div class="msg-head"><span class="msg-who">知识库构建员</span><span class="msg-time">${running ? '实时运行中…' : esc(fmtTime(m.finished_at || m.at))}</span></div>
         ${ingestLogStepsHtml(log, running, phase)}
-        ${finalHtml}
+        <div class="ingest-final-slot">${finalHtml}</div>
       </div>`;
+  }
+
+  function updateLiveIngestView() {
+    const job = state.job;
+    const sess = state.activeSession;
+    if (!job || !sess || sessionKind(sess) !== 'ingest' || !sess.messages) return false;
+    const root = document.querySelector(`.ingest-assistant[data-job-id="${String(job.id).replace(/"/g, '')}"]`);
+    if (!root) { renderChat(); return true; }
+    const list = root.querySelector('.ingest-step-list');
+    if (!list) { renderChat(); return true; }
+    const box = $('#chatScroll');
+    const nearBottom = box ? (box.scrollHeight - box.scrollTop - box.clientHeight < 140) : true;
+    const lines = (job.log || []).filter((l) => String(l).trim());
+    let rendered = Number(list.dataset.logCount || 0);
+    if (rendered > lines.length) rendered = 0;
+    if (rendered < lines.length) {
+      let html = '';
+      for (let i = rendered; i < lines.length; i++) html += ingestStepRowHtml(lines[i], i, true);
+      const existingLive = list.querySelector('.live-step');
+      if (existingLive) existingLive.insertAdjacentHTML('beforebegin', html);
+      else list.insertAdjacentHTML('beforeend', html);
+      list.dataset.logCount = String(lines.length);
+    }
+    let liveRow = list.querySelector('.live-step');
+    if (job.state === 'running') {
+      if (!liveRow) {
+        list.insertAdjacentHTML('beforeend', liveStepRowHtml(job.phase || ''));
+        liveRow = list.querySelector('.live-step');
+      }
+      const phase = job.phase || '执行中…';
+      const t = liveRow.querySelector('.ingest-step-title');
+      if (t && t.textContent !== phase) t.textContent = phase;
+    } else if (liveRow) {
+      liveRow.remove();
+    }
+    const total = lines.length + (job.state === 'running' ? 1 : 0);
+    const title = root.querySelector('.steps-title');
+    const titleText = `解析流程 · ${total} 步${job.state === 'running' ? ' · 实时运行中' : ''}`;
+    if (title && title.textContent !== titleText) title.textContent = titleText;
+    const bar = root.querySelector('.live-bar');
+    if (bar) bar.style.width = ingestProgressPct(job.phase, job.state) + '%';
+    const phaseText = root.querySelector('.live-phase-text');
+    if (phaseText) {
+      const pt = `正在执行：${job.phase || '准备中'}…`;
+      if (phaseText.textContent !== pt) phaseText.textContent = pt;
+    }
+    if (nearBottom) scrollChatBottom();
+    return true;
   }
 
   function ingestPendingHtml(files, note) {
@@ -1299,10 +1353,10 @@
         const job = data.job;
         const wasRunning = state.job && state.job.state === 'running';
         state.job = job || null;
-        renderOps();
+        renderJob();
         if (job && job.state === 'running' && state.mode === 'update' && state.activeSession
             && sessionKind(state.activeSession) === 'ingest') {
-          renderChat();
+          updateLiveIngestView();
         }
         if (!job || job.state !== 'running') {
           stopJobPolling();
