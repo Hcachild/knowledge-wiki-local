@@ -1,0 +1,74 @@
+{
+  "docs": {
+    "客户投诉与异常处理记录-2026Q1.txt": {
+      "sha": "53c3dac45e25fbe9e1abd8b5158daae7ba51c18eb1c033fdbae25d8cb11fdc43",
+      "chars": 424,
+      "ingested_at": "2026-12-15T07:07:40+00:00"
+    },
+    "操作手册-订舱与单证.txt": {
+      "sha": "7f836407171cf007ef64d24af0ca25dabfd8799508928bae8dd79e1b92b63213",
+      "chars": 430,
+      "ingested_at": "2026-12-15T07:07:40+00:00"
+    },
+    "运价与航线-2026Q1.txt": {
+      "sha": "b6c76afa6ee4663639a7b9763bb2f73395fcd04bc7bae6e00e61334837cd3f2f",
+      "chars": 516,
+      "ingested_at": "2026-12-15T07:07:40+00:00"
+    },
+    "运价调整通知-2026年3月.txt": {
+      "sha": "f6a29e44fa9e8b43f0c3b7ea7700756f1abc30ae94740f0a160d11401fe51da0",
+      "chars": 300,
+      "ingested_at": "2026-12-15T07:11:20+00:00"
+    },
+    "美东线开通通知-2026年3月.txt": {
+      "sha": "faab1b726ec0f8eff8c144f54c357de6dbc55da1103ea0a890c59726b13448ed",
+      "chars": 213,
+      "ingested_at": "2026-12-15T07:22:19+00:00"
+    }
+  },
+  "history": [
+    {
+      "job_id": "c845aaed",
+      "kind": "build",
+      "at": "2026-12-15T07:07:40+00:00",
+      "docs": [
+        "客户投诉与异常处理记录-2026Q1.txt",
+        "操作手册-订舱与单证.txt",
+        "运价与航线-2026Q1.txt"
+      ],
+      "files": 19,
+      "chars": 19753,
+      "seconds": 263.6
+    },
+    {
+      "job_id": "e6317085",
+      "kind": "update",
+      "at": "2026-12-15T07:11:20+00:00",
+      "docs": [
+        "运价调整通知-2026年3月.txt"
+      ],
+      "files": 23,
+      "chars": 25113,
+      "seconds": 197.5
+    },
+    {
+      "job_id": "restore-c8045f",
+      "kind": "restore",
+      "at": "2026-12-15T07:17:11+00:00",
+      "snapshot": "20261215-071206-d602",
+      "docs": [],
+      "files": 23
+    },
+    {
+      "job_id": "81c7882e",
+      "kind": "update",
+      "at": "2026-12-15T07:22:19+00:00",
+      "docs": [
+        "美东线开通通知-2026年3月.txt"
+      ],
+      "files": 27,
+      "chars": 30255,
+      "seconds": 307.6
+    }
+  ]
+}

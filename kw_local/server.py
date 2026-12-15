@@ -1,4 +1,4 @@
-"""Local web UI for the knowledge wiki: browse, search, graph, ask."""
+"""Local web UI for the knowledge wiki: scenes, browse, search, graph, ask, lifecycle."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import scenes
 from .ask import ask as run_ask
 from .config import Settings
 
@@ -34,10 +35,6 @@ _front_re = re.compile(r"^---\s*\n(.*?)\n---\s*\n?", re.S)
 
 
 # --------------------------------------------------------------------------- data
-
-
-def _wiki_dir() -> Path:
-    return _settings.wiki_dir
 
 
 def _read_frontmatter(text: str) -> tuple[dict, str]:
@@ -68,30 +65,21 @@ def _read_frontmatter(text: str) -> tuple[dict, str]:
     return meta, body
 
 
-def _iter_files(wiki: Path):
-    for p in sorted(wiki.rglob("*.md")):
-        if p.name.startswith("."):
-            continue
-        yield p
-
-
-def _slug_of(path: Path, wiki: Path) -> str:
-    rel = path.relative_to(wiki).with_suffix("")
-    return rel.as_posix()
-
-
 def _section_of(slug: str) -> str:
     return slug.split("/", 1)[0] if "/" in slug else "root"
 
 
-def load_pages() -> dict[str, dict]:
-    wiki = _wiki_dir()
+def load_pages(wiki: Path) -> dict[str, dict]:
     pages: dict[str, dict] = {}
-    for path in _iter_files(wiki):
-        slug = _slug_of(path, wiki)
+    if not wiki.is_dir():
+        return pages
+    for path in sorted(wiki.rglob("*.md")):
+        if path.name.startswith("."):
+            continue
+        slug = path.relative_to(wiki).with_suffix("").as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         meta, body = _read_frontmatter(text)
-        title = meta.get("name") or (slug.split("/")[-1] if "/" in slug else slug)
+        title = meta.get("name") or slug.split("/")[-1]
         pages[slug] = {
             "slug": slug,
             "section": _section_of(slug),
@@ -121,7 +109,6 @@ def _resolve(target: str, pages: dict[str, dict]) -> str | None:
         cand = f"{section}{t}"
         if cand in pages:
             return cand
-    # case-insensitive fallback
     low = t.lower()
     for slug in pages:
         if slug.lower() == low or slug.split("/")[-1].lower() == low:
@@ -166,29 +153,84 @@ def render_body(body: str, pages: dict[str, dict]) -> tuple[str, list[dict]]:
             title = html.escape(pages[resolved]["title"])
             return (f'<a class="wl" href="#/page/{html.escape(resolved)}" '
                     f'data-slug="{html.escape(resolved)}" title="{title}">{html.escape(label)}</a>')
-        return f'<span class="wl missing" title="no page for {html.escape(raw)}">{html.escape(label)}</span>'
+        return f'<span class="wl missing" title="无此页面：{html.escape(raw)}">{html.escape(label)}</span>'
 
     html_body = _link_re.sub(repl_link, html_body)
 
     def repl_cite(m: re.Match) -> str:
         doc = html.escape(m.group(1).strip())
         date = html.escape(m.group(2).strip())
-        return (f'<span class="cite" title="source">{doc}'
+        return (f'<span class="cite" title="来源">{doc}'
                 f'<span class="cite-date">{date}</span></span>')
 
     html_body = _cite_re.sub(repl_cite, html_body)
     html_body = _cite_short_re.sub(
-        lambda m: f'<span class="cite" title="source">{html.escape(m.group(1).strip())}</span>', html_body)
+        lambda m: f'<span class="cite" title="来源">{html.escape(m.group(1).strip())}</span>', html_body)
     html_body = re.sub(r"\bCONFLICT\b", '<mark class="conflict">CONFLICT</mark>', html_body)
     return html_body, links_out
 
 
-# --------------------------------------------------------------------------- api
+def _paths(sid: str) -> dict[str, Path]:
+    try:
+        scenes.require_scene(sid)
+    except KeyError:
+        raise HTTPException(404, "场景不存在")
+    return scenes.scene_paths(sid)
 
 
-@app.get("/api/tree")
-def api_tree():
-    pages = load_pages()
+def _scene_meta(sid: str) -> dict:
+    paths = _paths(sid)
+    meta = scenes.load_meta(sid)
+    meta["pages"] = len(load_pages(paths["wiki"]))
+    meta["chars"] = sum(p["chars"] for p in load_pages(paths["wiki"]).values())
+    return meta
+
+
+# --------------------------------------------------------------------------- scenes API
+
+
+@app.get("/api/scenes")
+def api_scenes():
+    return {"scenes": scenes.list_scenes()}
+
+
+@app.post("/api/scenes")
+def api_create_scene(payload: dict):
+    try:
+        meta = scenes.create_scene(
+            payload.get("name", ""),
+            payload.get("description", ""),
+            payload.get("id") or None,
+            model=payload.get("model") or None,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return meta
+
+
+@app.get("/api/scenes/{sid}")
+def api_scene(sid: str):
+    return _scene_meta(sid)
+
+
+@app.delete("/api/scenes/{sid}")
+def api_delete_scene(sid: str):
+    try:
+        scenes.delete_scene(sid)
+    except KeyError:
+        raise HTTPException(404, "场景不存在")
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc))
+    return {"deleted": sid}
+
+
+# --------------------------------------------------------------------------- wiki API (scene scoped)
+
+
+@app.get("/api/scenes/{sid}/tree")
+def api_tree(sid: str):
+    paths = _paths(sid)
+    pages = load_pages(paths["wiki"])
     sections: dict[str, list] = {}
     for slug, p in sorted(pages.items()):
         sections.setdefault(p["section"], []).append({
@@ -204,9 +246,10 @@ def api_tree():
     return {"sections": ordered, "total": len(pages)}
 
 
-@app.get("/api/page/{slug:path}")
-def api_page(slug: str):
-    pages = load_pages()
+@app.get("/api/scenes/{sid}/page/{slug:path}")
+def api_page(sid: str, slug: str):
+    paths = _paths(sid)
+    pages = load_pages(paths["wiki"])
     if slug not in pages:
         raise HTTPException(404, "no such page")
     idx = build_index(pages)
@@ -234,9 +277,10 @@ def api_page(slug: str):
     }
 
 
-@app.get("/api/search")
-def api_search(q: str = Query(..., min_length=1)):
-    pages = load_pages()
+@app.get("/api/scenes/{sid}/search")
+def api_search(sid: str, q: str = Query(..., min_length=1)):
+    paths = _paths(sid)
+    pages = load_pages(paths["wiki"])
     needle = q.lower().strip()
     results = []
     for slug, page in pages.items():
@@ -250,15 +294,18 @@ def api_search(q: str = Query(..., min_length=1)):
     return {"query": q, "count": len(results), "results": results[:120]}
 
 
-@app.get("/api/graph")
-def api_graph():
-    pages = load_pages()
+@app.get("/api/scenes/{sid}/graph")
+def api_graph(sid: str):
+    paths = _paths(sid)
+    pages = load_pages(paths["wiki"])
     idx = build_index(pages)
     nodes = []
     for slug, p in pages.items():
         nodes.append({
-            "id": slug, "label": p["title"] if p["section"] != "root" else p["title"],
-            "section": p["section"], "degree": len(idx["backlinks"].get(slug, [])) + len(
+            "id": slug,
+            "label": p["title"] if p["section"] != "root" else p["title"],
+            "section": p["section"],
+            "degree": len(idx["backlinks"].get(slug, [])) + len(
                 {l["slug"] for l in idx["outgoing"].get(slug, []) if l.get("slug")}),
             "chars": p["chars"],
         })
@@ -277,51 +324,46 @@ def api_graph():
     return {"nodes": nodes, "edges": edges}
 
 
-@app.get("/api/meta")
-def api_meta():
-    wiki = _wiki_dir()
-    pages = load_pages()
-    latest = None
-    runs = _settings.runs_dir
-    if runs.exists():
-        dirs = sorted([d for d in runs.iterdir() if d.is_dir() and (d / "report.json").exists()])
-        if dirs:
-            try:
-                latest = json.loads((dirs[-1] / "report.json").read_text(encoding="utf-8"))
-            except Exception:
-                latest = None
-    return {
-        "model": _settings.model,
-        "base_url": _settings.base_url,
-        "pages": len(pages),
-        "chars": sum(p["chars"] for p in pages.values()),
-        "build": {
-            "run_id": latest.get("run_id") if latest else None,
-            "seconds": latest.get("total_seconds") if latest else None,
-            "usage": latest.get("usage") if latest else None,
-            "phases": {k: {"seconds": v["seconds"], "agents": len(v["agents"])}
-                       for k, v in (latest.get("phases") or {}).items()} if latest else {},
-        } if latest else None,
-    }
+# --------------------------------------------------------------------------- ask
 
 
-@app.post("/api/ask")
-def api_ask(payload: dict):
+def _consulted(trace: list[str], pages: dict[str, dict]) -> list[dict]:
+    out: list[dict] = []
+    seen: set[str] = set()
+    for item in trace:
+        for m in re.finditer(r"/wiki/([^\s,;)\]]+)", item):
+            slug = m.group(1)
+            if slug.endswith(".md"):
+                slug = slug[:-3]
+            slug = slug.rstrip(".,;:)]}")
+            if slug in pages and slug not in seen:
+                seen.add(slug)
+                out.append({"slug": slug, "title": pages[slug]["title"]})
+    return out[:16]
+
+
+@app.post("/api/scenes/{sid}/ask")
+def api_ask(sid: str, payload: dict):
+    paths = _paths(sid)
     question = str(payload.get("question", "")).strip()
     if not question:
-        raise HTTPException(400, "empty question")
+        raise HTTPException(400, "问题不能为空")
     started = time.time()
     try:
-        result, llm = run_ask(_settings, question, verbose=False)
+        settings = scenes.scene_settings(sid, _settings)
+        result, llm = run_ask(settings, question, verbose=False)
     except Exception as exc:  # noqa: BLE001
         return JSONResponse(status_code=500, content={"error": f"{type(exc).__name__}: {exc}"})
-    return {
+    pages = load_pages(paths["wiki"])
+    consulted = _consulted(result.trace, pages)
+    record = {
         "question": question,
         "answer": result.text.strip(),
         "seconds": round(time.time() - started, 1),
         "turns": result.turns,
         "tool_calls": result.tool_calls,
         "trace": result.trace[:40],
+        "consulted": consulted,
         "usage": {
             "calls": llm.usage.calls,
             "input_tokens": llm.usage.input_tokens,
@@ -329,6 +371,78 @@ def api_ask(payload: dict):
             "cache_read": llm.usage.cache_read,
         },
     }
+    scenes.add_query(sid, record)
+    return record
+
+
+@app.get("/api/scenes/{sid}/queries")
+def api_queries(sid: str, limit: int = 12):
+    _paths(sid)
+    return {"queries": scenes.recent_queries(sid, max(1, min(limit, 50)))}
+
+
+# --------------------------------------------------------------------------- documents / lifecycle
+
+
+@app.get("/api/scenes/{sid}/docs")
+def api_docs(sid: str):
+    _paths(sid)
+    docs = scenes.doc_states(sid)
+    return {"docs": docs, "pending": sum(1 for d in docs if d["state"] != "ingested")}
+
+
+@app.post("/api/scenes/{sid}/docs")
+def api_add_doc(sid: str, payload: dict):
+    _paths(sid)
+    items = payload.get("documents")
+    if not isinstance(items, list):
+        items = [{"name": payload.get("name") or "document.txt", "content": payload.get("content", "")}]
+    saved = []
+    try:
+        for item in items:
+            saved.append(scenes.add_document(sid, str(item.get("name", "")), str(item.get("content", ""))))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    docs = scenes.doc_states(sid)
+    return {"saved": saved, "docs": docs, "pending": sum(1 for d in docs if d["state"] != "ingested")}
+
+
+@app.post("/api/scenes/{sid}/update")
+def api_start_job(sid: str, payload: dict | None = None):
+    _paths(sid)
+    kind = (payload or {}).get("kind", "auto")
+    try:
+        job = scenes.start_job(sid, kind)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(400, str(exc))
+    return {"job": job}
+
+
+@app.get("/api/scenes/{sid}/job")
+def api_job(sid: str):
+    _paths(sid)
+    return {"job": scenes.current_job(sid)}
+
+
+@app.get("/api/scenes/{sid}/snapshots")
+def api_snapshots(sid: str):
+    _paths(sid)
+    return {"snapshots": scenes.list_snapshots(sid)}
+
+
+@app.post("/api/scenes/{sid}/snapshots/{snap_id}/restore")
+def api_restore(sid: str, snap_id: str):
+    _paths(sid)
+    try:
+        out = scenes.restore_snapshot(sid, snap_id)
+    except KeyError:
+        raise HTTPException(404, "快照不存在")
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc))
+    return out
+
+
+# --------------------------------------------------------------------------- static
 
 
 @app.get("/")

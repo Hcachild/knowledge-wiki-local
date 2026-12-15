@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>尽调档案 — Squarespace × Permira</title>
+  <title>LLM Wiki — 场景研究桌</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -11,18 +11,27 @@
 
   <header class="masthead">
     <div class="mast-left">
-      <div class="eyebrow">尽调档案 <span class="dot">·</span> 编号 001 <span class="dot">·</span> 研究桌</div>
-      <h1 class="wordmark">Squarespace <span class="amp">×</span> Permira</h1>
-      <div class="tagline">从 SEC 公开文件构建的私有化知识库</div>
+      <div class="eyebrow">LLM Wiki <span class="dot">·</span> 场景研究桌 <span class="dot">·</span> <span id="sceneIdLabel">—</span></div>
+      <h1 class="wordmark" id="wordmark">载入中…</h1>
+      <div class="tagline" id="tagline">从语料构建的知识维基</div>
     </div>
 
     <div class="mast-right">
+      <button id="sceneBtn" class="scene-btn" type="button" title="切换或新建场景">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7.5h7l2 2h7v9.5H4z"></path>
+          <path d="M4 7.5V5h6l1.5 2.5"></path>
+        </svg>
+        <span id="sceneBtnName">场景</span>
+        <span class="caret">▾</span>
+      </button>
+
       <div class="search-wrap">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5"></circle>
           <path d="M15.5 15.5 21 21"></path>
         </svg>
-        <input id="search" type="search" placeholder="搜索记录 — 名称、数字、条款…" autocomplete="off" spellcheck="false">
+        <input id="search" type="search" placeholder="搜索当前场景的记录 — 名称、数字、条款…" autocomplete="off" spellcheck="false">
         <kbd class="search-kbd">/</kbd>
         <div id="searchResults" class="search-results hidden"></div>
       </div>
@@ -58,7 +67,7 @@
 
     <aside class="aside">
       <section class="ask-card">
-        <div class="card-kicker">查询记录</div>
+        <div class="card-kicker">读取 · 检索问答</div>
         <h3>问问知识库</h3>
         <form id="askForm">
           <textarea id="askInput" rows="3" placeholder="例如：General Atlantic 套现了多少，又滚存了多少？" spellcheck="false"></textarea>
@@ -72,7 +81,48 @@
           <button type="button" data-q="Squarespace 同意把 Tock LLC 卖给谁，卖了多少钱？">Tock 出售案</button>
           <button type="button" data-q="Squarespace 2023 财年调整后 EBITDA 是多少？">一个语料里没有的数字</button>
         </div>
+        <div id="askHistory" class="ask-history"></div>
         <div id="askResult" class="ask-result hidden"></div>
+      </section>
+
+      <section class="ops-card" id="opsCard">
+        <div class="card-kicker">创建 · 更新 · 版本</div>
+        <h3>语料与更新</h3>
+        <div class="ops-status">
+          <div class="ops-line"><span>语料文档</span><b id="opsDocs">—</b></div>
+          <div class="ops-line"><span>待处理</span><b id="opsPending">—</b></div>
+          <div class="ops-line"><span>上次构建</span><b id="opsUpdated">—</b></div>
+        </div>
+
+        <div id="jobBox" class="job-box hidden">
+          <div class="job-head"><span class="job-phase" id="jobPhase">准备中</span><span class="job-time" id="jobTime"></span></div>
+          <div class="job-bar"><i id="jobBar"></i></div>
+          <div class="job-log" id="jobLog"></div>
+        </div>
+
+        <div class="ops-block">
+          <div class="ops-label">添加新文档 —— 更新时只处理新文档，并合并进现有 wiki</div>
+          <input id="docName" class="ops-input" placeholder="文件名，如 补录-2026Q1.txt">
+          <textarea id="docText" class="ops-textarea" rows="3" placeholder="粘贴文档正文；若首行不是 [SOURCE: ...]，会自动补上出处头"></textarea>
+          <div class="ops-row">
+            <label class="file-label">选择文件<input id="docFile" type="file" accept=".txt,.md,.text" multiple hidden></label>
+            <button id="docAddBtn" type="button" class="mini-btn">添加文档</button>
+          </div>
+        </div>
+
+        <div class="ops-actions">
+          <button id="updateBtn" class="primary-btn" type="button">更新 Wiki</button>
+          <button id="rebuildBtn" class="ghost-btn" type="button" title="清空 wiki 并用全部语料重建">全量重建</button>
+        </div>
+
+        <details class="ops-details">
+          <summary>语料文件 <span id="docCountTag"></span></summary>
+          <ul id="docList" class="doc-list"></ul>
+        </details>
+        <details class="ops-details">
+          <summary>版本快照 <span id="snapCountTag"></span></summary>
+          <ul id="snapList" class="snap-list"></ul>
+        </details>
       </section>
 
       <section class="links-card" id="linksCard">
@@ -100,6 +150,29 @@
       <span class="lg"><i class="sw root"></i>前置页</span>
     </div>
     <svg id="mapSvg" class="map-svg"></svg>
+  </div>
+
+  <div id="sceneModal" class="scene-modal hidden" role="dialog" aria-label="场景管理">
+    <div class="modal-sheet">
+      <div class="map-head">
+        <div>
+          <div class="card-kicker">实验场景</div>
+          <h2 class="map-title">场景管理</h2>
+          <p class="map-sub">每个场景拥有独立的语料、Wiki、快照与提问记录，互不干扰。</p>
+        </div>
+        <button id="sceneClose" class="map-close" type="button">关闭 ✕</button>
+      </div>
+      <div id="sceneList" class="scene-list"></div>
+      <form id="sceneForm" class="scene-form">
+        <div class="card-kicker">新建场景</div>
+        <div class="scene-form-row">
+          <input id="newSceneName" placeholder="场景名称，如 货物运输 Wiki" required>
+          <input id="newSceneDesc" placeholder="一句话描述（可选）">
+          <button type="submit" class="primary-btn">新建</button>
+        </div>
+        <div class="scene-form-hint">新场景的语料和 Wiki 都是空的：先添加文档，再点击“更新 Wiki”构建。</div>
+      </form>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

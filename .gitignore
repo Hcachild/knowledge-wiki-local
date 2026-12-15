@@ -9,6 +9,10 @@ venv/
 
 # run artifacts
 runs/
+scenes/*/runs/
+scenes/*/jobs/
+scenes/*/snapshots/
+scenes/*/queries.jsonl
 *.log
 
 # scratch
@@ -17,3 +21,7 @@ wiki_smoke/
 
 # generated split parts of oversized source documents
 corpus/*.part*.txt
+scenes/*/corpus/*.part*.txt
+
+# auto-id scenes created from the UI are local scratch by default
+scenes/scene-*/

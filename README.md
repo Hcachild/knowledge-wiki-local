@@ -1,12 +1,12 @@
 # knowledge-wiki-local
 
-把 Anthropic [`managed-agents/knowledge-wiki`](https://github.com/anthropics/claude-quickstarts/tree/main/managed-agents/knowledge-wiki) 的**方法**在本地复现：同一个 `_schema.md`、同一套四阶段流程、同样的四份 system prompt，但不依赖 Anthropic 托管平台（memory store / agents / sessions / workflow）。
+把 Anthropic [`managed-agents/knowledge-wiki`](https://github.com/anthropics/claude-quickstarts/tree/main/managed-agents/knowledge-wiki) 的**方法**在本地复现，并扩展成一套**多场景、全生命周期的 LLM Wiki**：
 
-模型走任意 Anthropic 兼容的 Messages 端点（默认火山方舟 `ark-code-latest`），`read / write / edit / glob / grep` 五个工具、agent 循环和四阶段编排都由本项目自己实现，另带一个可浏览、可搜索、可问答、可看链接图谱的本地 Web 界面。
+- **场景隔离**：每个实验场景（如“私有化交易 Wiki”“货物运输 Wiki”）拥有独立的语料、Wiki、快照、提问记录，互不干扰，随时切换。
+- **完整全链路**：创建（建库）→ 读取/检索问答（带出处与查阅页面）→ 更新（新增文档增量合并）→ 版本快照与回滚。
+- **Web 界面**：档案风格三栏界面，全中文；场景切换、语料管理、更新进度、快照恢复都可在界面完成。
 
-## 为什么需要这个
-
-上游 quickstart 的 `utilities.py` 里有 40 处 `.beta.*` 调用、**0 个工具实现**——agent 循环、沙箱、持久存储、编排全部外包给了平台。兼容网关只提供 `/v1/messages`，那六个平台接口一律 404。所以不是换个 base_url 能解决的，得把运行时补上。
+模型走任意 Anthropic 兼容的 Messages 端点（默认火山方舟 `ark-code-latest`），`read / write / edit / glob / grep` 五个工具、agent 循环和四阶段编排都由本项目自己实现，不依赖 Anthropic 托管平台（memory store / agents / sessions / workflow）。
 
 ## 快速开始
 
@@ -14,11 +14,81 @@
 pip install -r requirements.txt
 cp .env.example .env        # 填 ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL / KW_MODEL
 
-python run_build.py          # 用 corpus/ 建库到 wiki/（默认参数即可）
-python run_ui.py             # 打开 http://127.0.0.1:8765
+python run_ui.py            # 打开 http://127.0.0.1:8765
 ```
 
-仓库里已经附带一份建好的 `wiki/`（Squarespace / Permira 私有化，64 个页面）和对应的 `corpus/`（8 份 SEC EDGAR 文件），**不配置 key 也能直接 `run_ui.py` 浏览**；只有点击 Ask 或重新构建时才需要模型凭据。
+仓库已附带两个建好的示例场景（`scenes/`）：
+
+| 场景 ID | 名称 | 内容 |
+|---|---|---|
+| `squarespace-permira` | 私有化交易 Wiki | Squarespace × Permira 私有化，8 份 SEC EDGAR 文件，64 页 |
+| `freight-wiki` | 货物运输 Wiki | 云帆国际物流的运价、操作手册、投诉记录（含一次增量更新） |
+
+**不配置 key 也能直接 `run_ui.py` 浏览**；只有点击“提问”或“更新/构建 Wiki”时才需要模型凭据。
+
+## 场景隔离
+
+每个场景是 `scenes/<id>/` 下的一个自包含目录：
+
+```
+scenes/<id>/
+  scene.json      名称、描述、创建/更新时间、模型
+  manifest.json   已入库文档（sha256）与构建/更新历史
+  corpus/         源文档（每份首行 [SOURCE: ...]）
+  wiki/           产出的知识库（markdown + YAML frontmatter + [[wikilink]]）
+  snapshots/      更新/重建/恢复前的自动快照（gitignored）
+  runs/           每次运行的 report.json（gitignored）
+  jobs/           最近任务的状态与日志（gitignored）
+  queries.jsonl   提问历史（gitignored）
+```
+
+- 在界面右上角**“场景 ▾”**里切换、新建、删除场景；路由形如 `#/s/<id>/page/<slug>`，每个场景的书签互不影响。
+- 搜索、图谱、引用关系、提问历史、语料面板全部只作用于当前场景。
+- CLI 同样支持场景：`python run_build.py --scene freight-wiki`、`python run_ask.py --scene freight-wiki "..."`。
+
+## 全生命周期
+
+| 阶段 | 做什么 | 入口 |
+|---|---|---|
+| **创建** | 新建场景 → 添加语料 → 构建 Wiki（四阶段：extract → resolve → analyze → organize） | 界面“新建场景”→ 粘贴/上传文档 → “构建 Wiki”；或 `POST /api/scenes/{id}/update {"kind":"build"}` |
+| **读取** | 浏览页面（wikilink / 出处 chip / 冲突高亮）、全文搜索、链接图谱 | 左栏、搜索框、图谱 |
+| **检索问答** | 只读分析员读 wiki 作答，返回答案 + 出处 + **查阅页面** + 工具轨迹 + token 统计；记录最近提问 | 右栏“问问知识库” / `POST /api/scenes/{id}/ask` |
+| **更新** | 向场景追加新文档（或修改已有文档），**只处理新增/变更的文档**（按 sha256 判断），抽取后合并进已有实体页；resolve 与 organize 仍作用于整个 wiki；更新前自动快照 | 右栏“语料与更新”→ 添加文档 → “更新 Wiki”；或 `{"kind":"update"}` |
+| **版本** | 更新/重建/恢复前自动创建快照；可查看快照列表并恢复（恢复前也会自动另存当前版本）；`manifest.json` 记录每次变更 | “版本快照”→ 恢复；或 `POST /api/scenes/{id}/snapshots/{snap}/restore` |
+| **重建** | 清空旧 wiki，用全部语料重来（重建前自动快照） | “全量重建”；或 `{"kind":"rebuild"}` |
+
+任务在后台线程运行，界面每 1.5 秒轮询 `GET /api/scenes/{id}/job`，展示当前阶段（抽取/补缺/核对/整理）、进度条和日志；完成后自动刷新目录与页面。
+
+## Web 界面
+
+```bash
+python run_ui.py                                  # 默认 http://127.0.0.1:8765
+python -m uvicorn kw_local.server:app --port 8765 # 等价写法
+```
+
+「尽调档案 / 研究桌」风格的三栏界面，全中文：
+
+- **顶栏**：场景切换器（名称 ▾）、搜索框（`/` 聚焦）、图谱入口、本场景统计（页面 / 字符 / 模型）
+- **左栏**：按 `前置页 / 实体 / 指标 / 关系 / 开放问题` 分组的全部页面
+- **中间**：Markdown 渲染；`[[wikilink]]` 可点击、缺失目标显示为红链；`[source | as-of]` 渲染为出处 chip；`CONFLICT` 高亮
+- **右栏**：`问问知识库`（答案 + 出处 + 查阅页面 + 最近提问）→ `语料与更新`（文档状态、粘贴/选文件添加、构建/更新/重建、任务进度、语料列表、版本快照）→ `引用关系`（反链/出链）
+- **搜索**：当前场景内按行匹配，点击跳转并高亮命中行
+- **图谱**：把当前场景的页面与 wikilink 画成力导向图，点击节点跳页
+- **`?ask=...`**：打开页面自动提问，便于分享问题链接
+
+## 后端 API
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET/POST | `/api/scenes` | 列出 / 新建场景 |
+| GET/DELETE | `/api/scenes/{id}` | 场景信息 / 删除场景 |
+| GET | `/api/scenes/{id}/tree` · `page/{slug}` · `search?q=` · `graph` | 读取与检索 |
+| POST | `/api/scenes/{id}/ask` | 检索问答（记录提问历史） |
+| GET | `/api/scenes/{id}/queries` | 最近提问 |
+| GET/POST | `/api/scenes/{id}/docs` | 列出文档状态 / 添加文档（自动补 `[SOURCE: ...]` 头） |
+| POST | `/api/scenes/{id}/update` | 启动任务：`{"kind":"auto"\|"build"\|"update"\|"rebuild"}` |
+| GET | `/api/scenes/{id}/job` | 当前/最近任务的状态、阶段、日志 |
+| GET | `/api/scenes/{id}/snapshots` · POST `.../{snap}/restore` | 快照列表 / 恢复快照 |
 
 ## 结构
 
@@ -30,51 +100,29 @@ kw_local/
   agent.py      单 agent 循环：model → tool_use → 执行 → tool_result
   prompts.py    上游 schema 与四份 system prompt（只改挂载路径）
   upstream_prompts/  analyzer / organizer 原始 prompt
-  build.py      extract → resolve → analyze → organize
+  build.py      extract → resolve → analyze → organize（支持增量 files 与进度事件）
   ask.py        只读查询
-  translate_wiki.py  把建好的 wiki 逐页翻译成中文（校验 wikilink / 出处 / frontmatter）
-  server.py     FastAPI 后端
-run_build.py    构建 CLI
-run_ask.py      单次问答 CLI
+  scenes.py     场景、manifest、快照、后台任务、提问记录
+  translate_wiki.py  把 wiki 逐页翻译成中文（校验 wikilink / 出处 / frontmatter）
+  server.py     FastAPI 后端（场景化接口）
+run_build.py    构建/更新 CLI（--scene）
+run_ask.py      单次问答 CLI（--scene）
 run_ui.py       Web 界面入口
 web/            index.html / style.css / app.js（无构建步骤）
-corpus/         源文档（每份首行 [SOURCE: ...]）
-wiki/           产出的知识库（可直接浏览）
-runs/           每次构建的 report.json（gitignored）
+scenes/         各场景目录（见上）
 ```
-
-## Web 界面
-
-```bash
-python run_ui.py                                  # 默认 http://127.0.0.1:8765
-python -m uvicorn kw_local.server:app --port 8765 # 等价写法
-```
-
-「尽调档案 / 研究桌」风格的三栏界面，全中文：
-
-- **左栏**：按 `Front matter / Entities / Metrics / Relations / Open questions` 分组的全部页面
-- **中间**：Markdown 渲染；`[[wikilink]]` 可点击、缺失目标显示为红链；`[source | as-of]` 渲染为出处 chip；`CONFLICT` 高亮
-- **右栏**：Ask the wiki（只读分析员，显示耗时、工具调用轨迹和 token）+ 当前页的反链 / 出链
-- **搜索**：页头搜索框（`/` 聚焦），跨全文按行匹配，点击跳转并高亮命中行
-- **Atlas**：把全库页面与 wikilink 画成力导向图，点击节点跳页，`#/map` 可直达
-- **`?ask=...`**：打开页面自动提问，便于分享问题链接
-
-后端接口：`/api/tree` `/api/page/{slug}` `/api/search` `/api/graph` `/api/ask` `/api/meta`。
 
 ## 用法
 
 ```bash
-# 构建（全量）
-python run_build.py --corpus corpus --wiki wiki --batch-chars 30000 --concurrency 2
+# 构建 / 更新（单场景；缺省处理该场景待入库文档）
+python run_build.py --scene freight-wiki
 
-# 只跑某一阶段（调试用）
-python run_build.py --only extract
+# 只翻译
+python -m kw_local.translate_wiki --concurrency 3
 
-# 命令行查询
-python run_ask.py "What was the per-share cash consideration in the take-private?"
-
-# 把 wiki 翻译成中文（已附带的中文 wiki 即由此脚本产出）
-python -m kw_local.translate_wiki --concurrency 3 --skip-translated
+# 命令行问答
+python run_ask.py --scene squarespace-permira "What was the per-share cash consideration?"
 ```
 
 ### 环境变量
@@ -90,45 +138,47 @@ python -m kw_local.translate_wiki --concurrency 3 --skip-translated
 | `KW_THINKING` | 设为 1 打开 thinking | 关 |
 
 > 用官方 Claude API 时把 `ANTHROPIC_BASE_URL` 设为 `https://api.anthropic.com`、`KW_MODEL` 换成 Claude 模型 id。
-> 注意上游 quickstart 本身还依赖 Managed Agents 平台（memory store / sessions），这里的本地版**不需要**平台权限。
+> 上游 quickstart 本身还依赖 Managed Agents 平台（memory store / sessions），本地版**不需要**平台权限。
 
 ## 四阶段
 
 | 阶段 | agent | 输入 | 产出 |
 |---|---|---|---|
-| extract | 每批一个，并行 | `/corpus` 下该批文档 | `entities/` `relations/` `metrics/` `open_questions/` |
+| extract | 每批一个，并行 | 该批文档（更新时仅新增/变更的） | `entities/` `relations/` `metrics/` `open_questions/` |
 | resolve | 1 个 | `open_questions/` 前 10 条 | 标 RESOLVED / CONFIRMED UNRESOLVABLE |
 | analyze | 每批一个，并行 | 该批文档 + 已建页面 | 回查事实、补漏、写 `escalations.md` |
 | organize | 1 个 | 整个 wiki | 合并重复、修链接、`_index.md`、`SKILL.md` |
 
-切批按字符数贪心打包，单篇超限则在段落/行边界切开（上游 PR #576 指出过任意切片会把数字切断）。
+切批按字符数贪心打包，单篇超限则在段落/行边界切开（上游 PR #576 指出过任意切片会把数字切断）。生成的 `*.partN.txt` 不会再被当作新文档入库。
 
 ## 实测
 
-8 份文档 / 89,702 字符 → 11.7 分钟、309 次调用、64 个文件 / 135,497 字符。验收问答（对价、Tock 出售、语料中不存在的 FY2023 EBITDA 拒答）全部正确，详见 [RESULTS.md](RESULTS.md)。
+- 私有化交易场景：8 份文档 / 89,702 字符 → 11.7 分钟、309 次调用、64 页 / 135,497 字符（英文原始，中文版约 68k 字符）。验收问答（对价、Tock 出售、不存在的 EBITDA 拒答）全部正确，详见 [RESULTS.md](RESULTS.md)。
+- 两个场景的语料、页面、搜索、图谱、提问记录完全隔离。
 
 ## 和上游的差异
 
 **保留的**：`_schema.md` 全文、四份 system prompt 全文、单写者规则、别名/去重规则、`[source | as-of]` 出处、superseded 值的 `valid_to`、冲突不合并、只读查询、`Not in the wiki` 拒答。
 
-**替换的**：
+**替换/新增的**：
 
 | 上游 | 本地 |
 |---|---|
-| memory store（带版本、30 天回滚） | 普通文件夹，无版本快照 |
+| memory store（带版本、30 天回滚） | 场景内文件夹 + 本地快照/恢复 |
 | 平台 `agent_toolset_20260401` | `tools.py` 里的 5 个函数 |
-| session / thread / event stream | 同步函数调用 + 控制台日志 |
+| session / thread / event stream | 后台任务 + 进度轮询 + 控制台/任务日志 |
 | dynamic workflow（lead agent 自己写编排） | `build.py` 里硬编码的四阶段 |
 | `permission_policy` / 预算硬中断 | 无（只有 token 计账） |
-
-**没做的**：版本快照与回滚、事件流审计、`dreaming` 增量维护、成本美元换算（不同端点计价不同，只统计 token）。
-
-**比上游好的地方**：本地文件写冲突可控（上游承认共享页并发写约 5% 行丢失）。
+| 单语料库 | **多场景隔离**（`scenes/<id>/`） |
+| 新文档需整库重建（dreaming 另算） | **增量更新**：只抽取新增/变更文档并合并进现有页面 |
 
 ## 已知问题
 
-- `ark-code-latest` 有时把 `metrics/<doc_slug>.md` 的 slug 写成下划线，与 schema 的连字符规则冲突；organizer 阶段会修一部分，不保证全修。
+- 模型偶尔会把 `metrics/<doc_slug>.md` 的 slug 写成下划线，与 schema 的连字符规则冲突；organizer 阶段会修一部分，不保证全修。
 - 并发写同一实体页没有锁，靠 prompt 里的「写完读回再合并」兜底。
+- 增量更新依赖文档 sha：修改已有文档会整篇重新抽取，可能产生重复事实，靠 organizer 合并。
+- 输入文档只支持纯文本（`.txt` / 粘贴文本）；PDF/Word 请先自行转文本。
+- 复用自上游的 prompt 仍带并购语境（角色设定里的 Squarespace/Permira、`escalations.md` 称“红旗清单”）；用于非并购语料时可能出现“与本 deal 的关系”这类句子，可自行改写 `prompts.py` 中的角色描述。
 - 输出质量依赖模型对长 schema 的服从度，换模型需要重测。
 
 ## 致谢与许可
