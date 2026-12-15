@@ -437,6 +437,19 @@ async def api_upload_docs(sid: str, files: list[UploadFile] = File(...)):
             "pending": sum(1 for d in docs if d["state"] != "ingested")}
 
 
+@app.delete("/api/scenes/{sid}/docs/{name:path}")
+def api_delete_doc(sid: str, name: str):
+    _paths(sid)
+    try:
+        out = scenes.delete_document(sid, name)
+    except KeyError:
+        raise HTTPException(404, "文档不存在")
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(400, str(exc))
+    docs = scenes.doc_states(sid)
+    return {**out, "docs": docs, "pending": sum(1 for d in docs if d["state"] != "ingested")}
+
+
 @app.post("/api/scenes/{sid}/update")
 def api_start_job(sid: str, payload: dict | None = None):
     _paths(sid)

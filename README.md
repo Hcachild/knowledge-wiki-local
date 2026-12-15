@@ -56,6 +56,7 @@ scenes/<id>/
 | **更新** | 向场景追加新文档（或修改已有文档），**只处理新增/变更的文档**（按 sha256 判断），抽取后合并进已有实体页；resolve 与 organize 仍作用于整个 wiki；更新前自动快照 | 右栏“语料与更新”→ 添加文档 → “更新 Wiki”；或 `{"kind":"update"}` |
 | **版本** | 更新/重建/恢复前自动创建快照；可查看快照列表并恢复（恢复前也会自动另存当前版本）；`manifest.json` 记录每次变更 | “版本快照”→ 恢复；或 `POST /api/scenes/{id}/snapshots/{snap}/restore` |
 | **重建** | 清空旧 wiki，用全部语料重来（重建前自动快照） | “全量重建”；或 `{"kind":"rebuild"}` |
+| **删除语料** | 语料列表每行有“删除”按钮：未入库的文档直接移除；已入库的文档只删语料并清 manifest，已生成的 wiki 页面要“全量重建”才会清除（界面会提示） | “语料文件”列表 → 删除；或 `DELETE /api/scenes/{id}/docs/{name}` |
 
 任务在后台线程运行，界面每 1.5 秒轮询 `GET /api/scenes/{id}/job`，展示当前阶段（抽取/补缺/核对/整理）、进度条和日志；完成后自动刷新目录与页面。
 
@@ -103,6 +104,7 @@ python -m uvicorn kw_local.server:app --port 8765 # 等价写法
 | GET | `/api/scenes/{id}/queries` | 最近提问 |
 | GET/POST | `/api/scenes/{id}/docs` | 列出文档状态 / 添加粘贴文本（自动补 `[SOURCE: ...]` 头） |
 | POST | `/api/scenes/{id}/docs/upload` | 上传 Word/Excel/PPT/PDF/CSV/HTML/文本（multipart `files`），服务端转纯文本入库 |
+| DELETE | `/api/scenes/{id}/docs/{name}` | 删除一份语料文档（未入库直接移除；已入库同时清 manifest，Wiki 需“全量重建”才会清除） |
 | POST | `/api/scenes/{id}/update` | 启动任务：`{"kind":"auto"\|"build"\|"update"\|"rebuild"}` |
 | GET | `/api/scenes/{id}/job` | 当前/最近任务的状态、阶段、日志 |
 | GET | `/api/scenes/{id}/snapshots` · POST `.../{snap}/restore` | 快照列表 / 恢复快照 |

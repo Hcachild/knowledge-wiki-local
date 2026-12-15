@@ -1110,3 +1110,7 @@ body {
 .scene-form-row input:focus { border-color: var(--oxblood); }
 .scene-form-row .primary-btn { flex: none; }
 .scene-form-hint { font-family: var(--sans); font-size: 10.5px; color: var(--ink-3); margin-top: 8px; }
+
+.doc-item .doc-info { min-width: 0; flex: 1; }
+.doc-item .doc-del { flex-shrink: 0; padding: 3px 7px; font-size: 8.5px; letter-spacing: 0.02em; }
+.docx-hint { font-family: var(--mono); font-size: 8.5px; color: var(--ink-3); }

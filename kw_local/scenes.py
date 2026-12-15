@@ -265,6 +265,44 @@ def add_document(sid: str, name: str, content: str) -> dict:
     return {"name": filename, "chars": len(text), "state": "pending"}
 
 
+def delete_document(sid: str, name: str) -> dict:
+    """Remove a corpus document (and its generated split parts).
+
+    Deleting a document that was never ingested just drops it from the corpus.
+    Deleting an ingested document also drops it from the manifest, but pages
+    already built from it stay in the wiki until a full rebuild.
+    """
+    require_scene(sid)
+    if _is_running(sid):
+        raise RuntimeError("该场景有任务正在运行，请等待完成后再删除文档")
+    paths = scene_paths(sid)
+    filename = Path((name or "").replace("\\", "/")).name
+    if not filename or not filename.lower().endswith(".txt"):
+        raise ValueError("文件名不合法")
+    corpus = paths["corpus"].resolve()
+    target = (corpus / filename).resolve()
+    if target.parent != corpus or not target.is_file():
+        raise KeyError(filename)
+    manifest = load_manifest(sid)
+    docs = manifest.setdefault("docs", {})
+    was_ingested = filename in docs
+    target.unlink()
+    for part in corpus.glob(filename[:-4] + ".part*.txt"):
+        part.unlink()
+    docs.pop(filename, None)
+    manifest.setdefault("history", []).append({
+        "job_id": "delete-" + uuid.uuid4().hex[:6],
+        "kind": "delete_doc",
+        "at": _now(),
+        "docs": [filename],
+        "ingested": was_ingested,
+        "files": _wiki_stats(paths["wiki"])[0],
+    })
+    manifest["history"] = manifest["history"][-60:]
+    save_manifest(sid, manifest)
+    return {"deleted": filename, "ingested": was_ingested}
+
+
 # --------------------------------------------------------------------------- snapshots
 
 

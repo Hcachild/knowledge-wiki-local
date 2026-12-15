@@ -559,8 +559,11 @@
 
     $('#docList').innerHTML = state.docs.length
       ? state.docs.map((d) => `<li class="doc-item" data-state="${esc(d.state)}">
-          <div class="doc-name">${esc(d.name)}</div>
-          <div class="doc-meta">${fmt(d.chars)} 字符 · ${esc(DOC_STATE_LABELS[d.state] || d.state)}</div>
+          <div class="doc-info">
+            <div class="doc-name">${esc(d.name)}</div>
+            <div class="doc-meta">${fmt(d.chars)} 字符 · ${esc(DOC_STATE_LABELS[d.state] || d.state)}</div>
+          </div>
+          <button class="mini-btn doc-del" type="button" data-name="${esc(d.name)}" title="删除这份语料">删除</button>
         </li>`).join('')
       : '<li class="muted">还没有文档，先在下方的输入框粘贴正文或选择文件。</li>';
 
@@ -588,7 +591,7 @@
     $('#rebuildBtn').disabled = running || state.docs.length === 0;
 
     const empty = pages <= 1;
-    if (empty && state.current === null && state.sheetEmptyRendered) renderEmptyScene();
+    if (empty && state.current === null && $('#sheet .empty-state')) renderEmptyScene();
     if (empty && $('#buildNowBtn')) {
       const b = $('#buildNowBtn');
       b.disabled = running;
@@ -727,6 +730,30 @@
         }
       } catch (err) {
         toast('上传失败：' + err.message, 6000);
+      }
+    });
+
+    $('#docList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.doc-del');
+      if (!btn) return;
+      const name = btn.dataset.name;
+      const doc = state.docs.find((d) => d.name === name);
+      const ingested = doc && doc.state === 'ingested';
+      const msg = ingested
+        ? `“${name}”已入库。删除语料文件不会自动从现有 Wiki 中移除它（需要“全量重建”才会清除）。\n\n确定删除？`
+        : `确定删除文档“${name}”？`;
+      if (!confirm(msg)) return;
+      try {
+        btn.disabled = true;
+        const res = await request(sceneUrl('/docs/' + encodeURIComponent(name)), 'DELETE');
+        state.docs = res.docs || [];
+        state.pending = res.pending || 0;
+        renderOps();
+        toast(res.ingested ? `已删除语料：${name}（Wiki 内容仍在，可“全量重建”清除）` : `已删除文档：${name}`, 5000);
+        if (res.ingested) refreshScenes();
+      } catch (err) {
+        toast('删除失败：' + err.message);
+        btn.disabled = false;
       }
     });
 
