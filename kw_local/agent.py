@@ -33,6 +33,7 @@ def run_agent(
     max_result_chars: int = 40000,
     verbose: bool = True,
     collect_steps: bool = False,
+    on_event=None,
 ) -> AgentResult:
     messages: list[dict] = [{"role": "user", "content": task}]
     started = time.time()
@@ -83,7 +84,7 @@ def run_agent(
                     else:
                         s = str(v)
                         safe_args[k] = s if len(s) <= 160 else s[:160] + "…"
-                steps.append({
+                step = {
                     "n": tool_calls,
                     "tool": block.name,
                     "args": safe_args,
@@ -91,7 +92,13 @@ def run_agent(
                     "ms": elapsed_ms,
                     "chars": len(out),
                     "preview": out[:1200],
-                })
+                }
+                steps.append(step)
+                if on_event:
+                    try:
+                        on_event({"type": "step", "step": step})
+                    except Exception:
+                        pass
             if verbose:
                 print(f"    [{name}] {block.name} {label} -> {out.splitlines()[0][:100] if out else ''}")
             if len(out) > max_result_chars:

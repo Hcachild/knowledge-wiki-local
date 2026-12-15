@@ -31,6 +31,7 @@
     pendingQuery: '',
     autoAsk: null,
     asking: false,
+    streamAbort: null,
     jobTimer: null,
     mapOpen: false,
   };
@@ -156,6 +157,10 @@
   /* ------------------------------------------------------------------ scene loading */
 
   async function loadScene(sid) {
+    if (state.streamAbort) { try { state.streamAbort.abort(); } catch (_) { /* ignore */ } state.streamAbort = null; }
+    state.asking = false;
+    const askBtnEl = $('#askBtn');
+    if (askBtnEl) { askBtnEl.disabled = false; askBtnEl.textContent = '发送 →'; }
     try {
       const [meta, tree, docsData, snaps, jobData, sessionsData] = await Promise.all([
         getJSON(`/api/scenes/${encodeURIComponent(sid)}`),
@@ -338,13 +343,11 @@
     return '';
   }
 
-  function renderSteps(steps) {
-    if (!steps || !steps.length) return '';
-    const rows = steps.map((s) => {
-      const a = s.args || {};
-      const argsText = Object.entries(a).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join('  ');
-      const preview = (s.preview || '').trim();
-      return `<div class="step">
+  function stepHtml(s) {
+    const a = s.args || {};
+    const argsText = Object.entries(a).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join('  ');
+    const preview = (s.preview || '').trim();
+    return `<div class="step">
         <button class="step-head" type="button">
           <span class="step-dot ${s.ok ? 'ok' : 'fail'}"></span>
           <span class="step-no">TOOL ${String(s.n).padStart(2, '0')}</span>
@@ -359,8 +362,11 @@
           ${s.slug ? `<button type="button" class="step-open" data-slug="${esc(s.slug)}">在右侧查看该页面 →</button>` : ''}
         </div>
       </div>`;
-    }).join('');
-    return `<div class="steps"><div class="steps-title">工具调用流程 · ${steps.length} 步</div>${rows}</div>`;
+  }
+
+  function renderSteps(steps) {
+    if (!steps || !steps.length) return '';
+    return `<div class="steps"><div class="steps-title">工具调用流程 · ${steps.length} 步</div>${steps.map(stepHtml).join('')}</div>`;
   }
 
   function renderConsulted(list) {
@@ -445,14 +451,18 @@
     if (el) el.scrollTop = el.scrollHeight;
   }
 
-  function pendingHtml(q) {
+  function liveAssistantHtml(q) {
     return `<div class="msg user">
         <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">刚刚</span></div>
         <div class="user-bubble">${esc(q)}</div>
       </div>
-      <div class="msg assistant">
-        <div class="msg-head"><span class="msg-who">知识库分析员</span><span class="msg-time">思考中…</span></div>
-        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在查阅知识库并调用工具…</div>
+      <div class="msg assistant" id="liveAssistant">
+        <div class="msg-head"><span class="msg-who">知识库分析员</span><span class="msg-time" id="liveClock">实时运行中…</span></div>
+        <div class="steps" id="liveStepsWrap">
+          <div class="steps-title" id="liveStepsTitle">工具调用流程 · 等待第一个工具…</div>
+          <div id="liveSteps"></div>
+        </div>
+        <div class="ask-loading" id="liveThinking"><span class="dots"><span></span><span></span><span></span></span> 正在查阅知识库并调用工具…</div>
       </div>`;
   }
 
@@ -462,21 +472,77 @@
     const sid = state.sceneId;
     state.asking = true;
     const btn = $('#askBtn');
+    const originalLabel = btn.innerHTML;
     btn.disabled = true;
+    btn.textContent = '运行中…';
     const box = $('#chatScroll');
     const hadMessages = !!(state.activeSession && state.activeSession.messages && state.activeSession.messages.length);
-    if (hadMessages) box.insertAdjacentHTML('beforeend', pendingHtml(q));
-    else box.innerHTML = pendingHtml(q);
+    if (hadMessages) box.insertAdjacentHTML('beforeend', liveAssistantHtml(q));
+    else box.innerHTML = liveAssistantHtml(q);
     scrollChatBottom();
     $('#askInput').value = '';
+    const controller = new AbortController();
+    state.streamAbort = controller;
+    let stepCount = 0;
+    let donePayload = null;
+
     try {
-      const data = await postJSON(sceneUrl('/ask'), {
-        question: q,
-        session_id: state.activeSession ? state.activeSession.id : null,
+      const res = await fetch(sceneUrl('/ask/stream'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          session_id: state.activeSession ? state.activeSession.id : null,
+        }),
+        signal: controller.signal,
       });
+      if (!res.ok || !res.body) {
+        let msg = res.statusText || `HTTP ${res.status}`;
+        try { const j = await res.json(); msg = j.detail || j.error || msg; } catch (_) { /* ignore */ }
+        throw new Error(msg);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const startClock = Date.now();
+
+      const handleEvent = (ev) => {
+        if (state.sceneId !== sid) return;
+        if (ev.type === 'step' && ev.step) {
+          stepCount++;
+          const host = document.getElementById('liveSteps');
+          if (host) host.insertAdjacentHTML('beforeend', stepHtml(ev.step));
+          const title = document.getElementById('liveStepsTitle');
+          if (title) title.textContent = `工具调用流程 · 已实时完成 ${stepCount} 步`;
+          const thinking = document.getElementById('liveThinking');
+          if (thinking) thinking.innerHTML = '<span class="dots"><span></span><span></span><span></span></span> 正在继续分析…';
+          const clock = document.getElementById('liveClock');
+          if (clock) clock.textContent = `已运行 ${((Date.now() - startClock) / 1000).toFixed(1)} 秒 · 实时`;
+          scrollChatBottom();
+        } else if (ev.type === 'done' && ev.payload) {
+          donePayload = ev.payload;
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, idx).trim();
+          buffer = buffer.slice(idx + 1);
+          if (!line) continue;
+          let ev;
+          try { ev = JSON.parse(line); } catch (_) { continue; }
+          if (ev.type === 'error') throw new Error(ev.error || '未知错误');
+          handleEvent(ev);
+        }
+      }
       if (state.sceneId !== sid) return;
-      state.activeSession = data.session;
-      localStorage.setItem('kw:session:' + sid, data.session_id);
+      if (!donePayload) throw new Error('流式响应提前结束');
+      state.activeSession = donePayload.session;
+      localStorage.setItem('kw:session:' + sid, donePayload.session_id);
       try {
         const list = await getJSON(sceneUrl('/sessions'));
         state.sessions = list.sessions || [];
@@ -484,14 +550,17 @@
       renderSessions();
       renderChat();
     } catch (err) {
+      if (err && err.name === 'AbortError') return;
       if (state.sceneId === sid) {
         renderChat();
         box.insertAdjacentHTML('beforeend', `<div class="msg assistant"><div class="final-card error-card"><div class="final-kicker">请求失败</div><div class="final-text">${esc(err.message)}</div></div></div>`);
         scrollChatBottom();
       }
     } finally {
+      if (state.streamAbort === controller) state.streamAbort = null;
       state.asking = false;
       btn.disabled = false;
+      btn.innerHTML = originalLabel;
     }
   }
 

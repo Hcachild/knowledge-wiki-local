@@ -87,7 +87,7 @@ python -m uvicorn kw_local.server:app --port 8765 # 等价写法
 Vibe Coding 风格三栏布局，全中文：
 
 - **左栏（深色）**：场景切换器（场景名 ▾ / 场景管理弹窗）、`＋ 新会话`、**会话列表**（标题、时间、消息数，可切换/删除）；底部入口：语料与更新弹窗、链接图谱、场景管理
-- **中间（对话区）**：当前会话的消息流 —— 用户气泡 → **工具调用流程**（`TOOL 01 read /wiki/...` 竖排卡片，成功/失败徽标，点击展开参数与结果预览，wiki 页面步骤可一键在右侧打开）→ **最终回答**卡片（Markdown 渲染、出处 chip、可点击的 `[[wikilink]]`、查阅页面按钮、token/耗时统计）；底部输入框（Enter 发送，Shift+Enter 换行）；空会话显示场景欢迎页与动态示例问题
+- **中间（对话区）**：当前会话的消息流 —— 用户气泡 → **工具调用流程**（`TOOL 01 read /wiki/...` 竖排卡片**实时流式到达**，成功/失败徽标，点击展开参数与结果预览，wiki 页面步骤可一键在右侧打开）→ **最终回答**卡片（Markdown 渲染、出处 chip、可点击的 `[[wikilink]]`、查阅页面按钮、token/耗时统计）；底部输入框（Enter 发送，Shift+Enter 换行）；空会话显示场景欢迎页与动态示例问题
 - **右栏（文档查看器）**：顶部 `文档` 下拉选择（按 前置页/实体/指标/关系/开放问题 分组）+ 全文搜索（`/` 聚焦，命中行高亮）；正文渲染 wiki 页面（出处 chip、wikilink 跳转、反向链接/出链按钮），点击对话里的“查阅页面/在右侧查看该页面/引用链接”都会在右栏打开对应页面
 - **弹层**：语料与更新（上传 Word/Excel/PPT/PDF/CSV/HTML/文本、粘贴文本、删除文档、构建/增量更新/全量重建、进度日志、版本快照恢复）；场景管理（切换/新建/删除）；链接图谱（力导向图）
 - **`?ask=...`**：打开页面自动发起提问（新会话或当前会话），便于分享问题链接
@@ -100,6 +100,7 @@ Vibe Coding 风格三栏布局，全中文：
 | GET/DELETE | `/api/scenes/{id}` | 场景信息 / 删除场景 |
 | GET | `/api/scenes/{id}/tree` · `page/{slug}` · `search?q=` · `graph` | 读取与检索 |
 | POST | `/api/scenes/{id}/ask` | 检索问答：`{"question":"…","session_id":"可选"}`，返回 `record`（含 `steps` 工具步骤、`consulted` 查阅页面）与更新后的 `session`；不传 `session_id` 自动新建会话 |
+| POST | `/api/scenes/{id}/ask/stream` | **流式问答**（NDJSON）：每执行完一个工具立刻推送 `{"type":"step","step":{…}}`，最后推送 `{"type":"final"}` 与 `{"type":"done","payload":{record, session}}`；前端边收边渲染时间线 |
 | GET | `/api/scenes/{id}/sessions` · `sessions/{sid}` · DELETE `sessions/{sid}` | 会话列表 / 会话详情 / 删除会话 |
 | GET/POST | `/api/scenes/{id}/docs` | 列出文档状态 / 添加粘贴文本（自动补 `[SOURCE: ...]` 头） |
 | POST | `/api/scenes/{id}/docs/upload` | 上传 Word/Excel/PPT/PDF/CSV/HTML/文本（multipart `files`），服务端转纯文本入库 |

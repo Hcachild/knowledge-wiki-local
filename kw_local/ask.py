@@ -9,7 +9,7 @@ from .llm import LLM
 from .tools import READER_SCHEMAS, Tools
 
 
-def ask(settings: Settings, question: str, *, verbose: bool = True):
+def ask(settings: Settings, question: str, *, verbose: bool = True, on_event=None):
     llm = LLM(settings)
     tools = Tools(settings.wiki_dir, settings.corpus_dir, writable=())
     return run_agent(
@@ -22,4 +22,5 @@ def ask(settings: Settings, question: str, *, verbose: bool = True):
         max_result_chars=settings.tool_result_chars,
         verbose=verbose,
         collect_steps=True,
+        on_event=on_event,
     ), llm

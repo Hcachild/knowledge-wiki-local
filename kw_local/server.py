@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import html
 import json
 import re
+import threading
 import time
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import convert, scenes
@@ -342,30 +344,21 @@ def _consulted(trace: list[str], pages: dict[str, dict]) -> list[dict]:
     return out[:16]
 
 
-@app.post("/api/scenes/{sid}/ask")
-def api_ask(sid: str, payload: dict):
-    paths = _paths(sid)
-    question = str(payload.get("question", "")).strip()
-    if not question:
-        raise HTTPException(400, "问题不能为空")
-    started = time.time()
-    try:
-        settings = scenes.scene_settings(sid, _settings)
-        result, llm = run_ask(settings, question, verbose=False)
-    except Exception as exc:  # noqa: BLE001
-        return JSONResponse(status_code=500, content={"error": f"{type(exc).__name__}: {exc}"})
-    pages = load_pages(paths["wiki"])
+def _enrich_step(step: dict, pages: dict[str, dict]) -> dict:
+    path_arg = (step.get("args") or {}).get("path")
+    if isinstance(path_arg, str) and path_arg.startswith("/wiki/"):
+        slug = path_arg[len("/wiki/"):]
+        if slug.endswith(".md"):
+            slug = slug[:-3]
+        if slug in pages:
+            step["slug"] = slug
+    return step
+
+
+def _build_ask_record(result, llm, started: float, pages: dict[str, dict], question: str) -> dict:
     consulted = _consulted(result.trace, pages)
-    steps = result.steps or []
-    for st in steps:
-        path_arg = (st.get("args") or {}).get("path")
-        if isinstance(path_arg, str) and path_arg.startswith("/wiki/"):
-            slug = path_arg[len("/wiki/"):]
-            if slug.endswith(".md"):
-                slug = slug[:-3]
-            if slug in pages:
-                st["slug"] = slug
-    record = {
+    steps = [_enrich_step(dict(st), pages) for st in (result.steps or [])]
+    return {
         "question": question,
         "answer": result.text.strip(),
         "seconds": round(time.time() - started, 1),
@@ -381,9 +374,81 @@ def api_ask(sid: str, payload: dict):
             "cache_read": llm.usage.cache_read,
         },
     }
+
+
+@app.post("/api/scenes/{sid}/ask")
+def api_ask(sid: str, payload: dict):
+    paths = _paths(sid)
+    question = str(payload.get("question", "")).strip()
+    if not question:
+        raise HTTPException(400, "问题不能为空")
+    started = time.time()
+    try:
+        settings = scenes.scene_settings(sid, _settings)
+        result, llm = run_ask(settings, question, verbose=False)
+    except Exception as exc:  # noqa: BLE001
+        return JSONResponse(status_code=500, content={"error": f"{type(exc).__name__}: {exc}"})
+    pages = load_pages(paths["wiki"])
+    record = _build_ask_record(result, llm, started, pages, question)
     scenes.add_query(sid, record)
     sess = scenes.append_message(sid, payload.get("session_id"), question, record)
     return {"session_id": sess["id"], "title": sess.get("title"), "record": record, "session": sess}
+
+
+@app.post("/api/scenes/{sid}/ask/stream")
+async def api_ask_stream(sid: str, payload: dict):
+    """Streaming ask: yields NDJSON events as the analyst works.
+
+    Events: {"type":"step","step":{…}} per tool call, then {"type":"final",…},
+    then {"type":"done","payload":{record, session}} (or {"type":"error"}).
+    """
+    paths = _paths(sid)
+    question = str(payload.get("question", "")).strip()
+    if not question:
+        raise HTTPException(400, "问题不能为空")
+    pages = load_pages(paths["wiki"])
+    session_id = payload.get("session_id")
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue()
+
+    def emit(ev: dict) -> None:
+        if ev.get("type") == "step" and isinstance(ev.get("step"), dict):
+            _enrich_step(ev["step"], pages)
+        loop.call_soon_threadsafe(queue.put_nowait, ev)
+
+    def worker() -> None:
+        started = time.time()
+        try:
+            settings = scenes.scene_settings(sid, _settings)
+            result, llm = run_ask(settings, question, verbose=False, on_event=emit)
+            record = _build_ask_record(result, llm, started, pages, question)
+            scenes.add_query(sid, record)
+            sess = scenes.append_message(sid, session_id, question, record)
+            emit({"type": "final", "answer": record["answer"]})
+            loop.call_soon_threadsafe(queue.put_nowait, {
+                "type": "done",
+                "payload": {"session_id": sess["id"], "title": sess.get("title"),
+                            "record": record, "session": sess},
+            })
+        except Exception as exc:  # noqa: BLE001
+            loop.call_soon_threadsafe(queue.put_nowait,
+                                      {"type": "error", "error": f"{type(exc).__name__}: {exc}"})
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    async def gen():
+        while True:
+            ev = await queue.get()
+            if ev is None:
+                break
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+    })
 
 
 @app.get("/api/scenes/{sid}/sessions")
