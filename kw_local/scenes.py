@@ -384,12 +384,22 @@ def add_query(sid: str, record: dict) -> None:
         fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
-def recent_queries(sid: str, limit: int = 12) -> list[dict]:
-    require_scene(sid)
+def _all_queries(sid: str) -> list[dict]:
     path = scene_paths(sid)["queries"]
     if not path.is_file():
         return []
-    lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()[-limit:]
+    out = []
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        try:
+            out.append(json.loads(line))
+        except Exception:
+            continue
+    return out
+
+
+def recent_queries(sid: str, limit: int = 12) -> list[dict]:
+    require_scene(sid)
+    lines = scene_paths(sid)["queries"].read_text(encoding="utf-8", errors="ignore").splitlines()[-limit:] if scene_paths(sid)["queries"].is_file() else []
     out = []
     for line in lines:
         try:
@@ -397,6 +407,120 @@ def recent_queries(sid: str, limit: int = 12) -> list[dict]:
         except Exception:
             continue
     return list(reversed(out))
+
+
+# --------------------------------------------------------------------------- sessions
+
+
+def _sessions_path(sid: str) -> Path:
+    return scene_paths(sid)["root"] / "sessions.json"
+
+
+def save_sessions(sid: str, sessions: list[dict]) -> None:
+    require_scene(sid)
+    _sessions_path(sid).write_text(
+        json.dumps({"sessions": sessions}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def load_sessions(sid: str) -> list[dict]:
+    """Load chat sessions, migrating the legacy queries.jsonl on first access."""
+    require_scene(sid)
+    path = _sessions_path(sid)
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("sessions"), list):
+                return data["sessions"]
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+    sessions: list[dict] = []
+    for rec in _all_queries(sid):
+        question = str(rec.get("question", ""))
+        record = {k: v for k, v in rec.items() if k not in ("question", "at")}
+        at = rec.get("at") or _now()
+        title = question[:40] + ("…" if len(question) > 40 else "")
+        sessions.append({
+            "id": "s-" + uuid.uuid4().hex[:8],
+            "title": title or "未命名会话",
+            "created_at": at,
+            "updated_at": at,
+            "messages": [{
+                "id": "m-" + uuid.uuid4().hex[:8],
+                "question": question,
+                "at": at,
+                "record": record,
+            }],
+        })
+    if sessions:
+        save_sessions(sid, sessions)
+    return sessions
+
+
+def list_sessions(sid: str) -> list[dict]:
+    out: list[dict] = []
+    for s in load_sessions(sid):
+        msgs = s.get("messages", [])
+        out.append({
+            "id": s.get("id"),
+            "title": s.get("title") or "未命名会话",
+            "created_at": s.get("created_at"),
+            "updated_at": s.get("updated_at"),
+            "message_count": len(msgs),
+            "last_question": msgs[-1].get("question") if msgs else "",
+        })
+    out.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
+    return out
+
+
+def get_session(sid: str, session_id: str) -> dict:
+    require_scene(sid)
+    for s in load_sessions(sid):
+        if s.get("id") == session_id:
+            return s
+    raise KeyError(session_id)
+
+
+def delete_session(sid: str, session_id: str) -> None:
+    require_scene(sid)
+    sessions = load_sessions(sid)
+    kept = [s for s in sessions if s.get("id") != session_id]
+    if len(kept) == len(sessions):
+        raise KeyError(session_id)
+    save_sessions(sid, kept)
+
+
+def append_message(sid: str, session_id: str | None, question: str, record: dict) -> dict:
+    """Append a Q/A to an existing session, or create a new session for it."""
+    require_scene(sid)
+    sessions = load_sessions(sid)
+    now = _now()
+    sess: dict | None = None
+    if session_id:
+        for s in sessions:
+            if s.get("id") == session_id:
+                sess = s
+                break
+    if sess is None:
+        title = question[:40] + ("…" if len(question) > 40 else "")
+        sess = {
+            "id": "s-" + uuid.uuid4().hex[:8],
+            "title": title or "未命名会话",
+            "created_at": now,
+            "updated_at": now,
+            "messages": [],
+        }
+        sessions.insert(0, sess)
+    sess.setdefault("messages", []).append({
+        "id": "m-" + uuid.uuid4().hex[:8],
+        "question": question,
+        "at": now,
+        "record": record,
+    })
+    sess["updated_at"] = now
+    save_sessions(sid, sessions[:100])
+    return sess
 
 
 # --------------------------------------------------------------------------- jobs

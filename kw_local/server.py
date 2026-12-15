@@ -356,6 +356,15 @@ def api_ask(sid: str, payload: dict):
         return JSONResponse(status_code=500, content={"error": f"{type(exc).__name__}: {exc}"})
     pages = load_pages(paths["wiki"])
     consulted = _consulted(result.trace, pages)
+    steps = result.steps or []
+    for st in steps:
+        path_arg = (st.get("args") or {}).get("path")
+        if isinstance(path_arg, str) and path_arg.startswith("/wiki/"):
+            slug = path_arg[len("/wiki/"):]
+            if slug.endswith(".md"):
+                slug = slug[:-3]
+            if slug in pages:
+                st["slug"] = slug
     record = {
         "question": question,
         "answer": result.text.strip(),
@@ -363,6 +372,7 @@ def api_ask(sid: str, payload: dict):
         "turns": result.turns,
         "tool_calls": result.tool_calls,
         "trace": result.trace[:40],
+        "steps": steps,
         "consulted": consulted,
         "usage": {
             "calls": llm.usage.calls,
@@ -372,7 +382,33 @@ def api_ask(sid: str, payload: dict):
         },
     }
     scenes.add_query(sid, record)
-    return record
+    sess = scenes.append_message(sid, payload.get("session_id"), question, record)
+    return {"session_id": sess["id"], "title": sess.get("title"), "record": record, "session": sess}
+
+
+@app.get("/api/scenes/{sid}/sessions")
+def api_sessions(sid: str):
+    _paths(sid)
+    return {"sessions": scenes.list_sessions(sid)}
+
+
+@app.get("/api/scenes/{sid}/sessions/{session_id}")
+def api_session(sid: str, session_id: str):
+    _paths(sid)
+    try:
+        return {"session": scenes.get_session(sid, session_id)}
+    except KeyError:
+        raise HTTPException(404, "会话不存在")
+
+
+@app.delete("/api/scenes/{sid}/sessions/{session_id}")
+def api_delete_session(sid: str, session_id: str):
+    _paths(sid)
+    try:
+        scenes.delete_session(sid, session_id)
+    except KeyError:
+        raise HTTPException(404, "会话不存在")
+    return {"deleted": session_id, "sessions": scenes.list_sessions(sid)}
 
 
 @app.get("/api/scenes/{sid}/queries")

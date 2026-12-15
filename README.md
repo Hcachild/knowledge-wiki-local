@@ -39,7 +39,8 @@ scenes/<id>/
   snapshots/      更新/重建/恢复前的自动快照（gitignored）
   runs/           每次运行的 report.json（gitignored）
   jobs/           最近任务的状态与日志（gitignored）
-  queries.jsonl   提问历史（gitignored）
+  sessions.json   对话会话、问答记录与工具调用步骤（gitignored）
+  queries.jsonl   提问历史日志（gitignored）
 ```
 
 - 在界面右上角**“场景 ▾”**里切换、新建、删除场景；路由形如 `#/s/<id>/page/<slug>`，每个场景的书签互不影响。
@@ -83,15 +84,13 @@ python run_ui.py                                  # 默认 http://127.0.0.1:8765
 python -m uvicorn kw_local.server:app --port 8765 # 等价写法
 ```
 
-「尽调档案 / 研究桌」风格的三栏界面，全中文：
+Vibe Coding 风格三栏布局，全中文：
 
-- **顶栏**：场景切换器（名称 ▾）、搜索框（`/` 聚焦）、图谱入口、本场景统计（页面 / 字符 / 模型）
-- **左栏**：按 `前置页 / 实体 / 指标 / 关系 / 开放问题` 分组的全部页面
-- **中间**：Markdown 渲染；`[[wikilink]]` 可点击、缺失目标显示为红链；`[source | as-of]` 渲染为出处 chip；`CONFLICT` 高亮
-- **右栏**：`问问知识库`（答案 + 出处 + 查阅页面 + 最近提问）→ `语料与更新`（文档状态、粘贴/选文件添加、构建/更新/重建、任务进度、语料列表、版本快照）→ `引用关系`（反链/出链）
-- **搜索**：当前场景内按行匹配，点击跳转并高亮命中行
-- **图谱**：把当前场景的页面与 wikilink 画成力导向图，点击节点跳页
-- **`?ask=...`**：打开页面自动提问，便于分享问题链接
+- **左栏（深色）**：场景切换器（场景名 ▾ / 场景管理弹窗）、`＋ 新会话`、**会话列表**（标题、时间、消息数，可切换/删除）；底部入口：语料与更新弹窗、链接图谱、场景管理
+- **中间（对话区）**：当前会话的消息流 —— 用户气泡 → **工具调用流程**（`TOOL 01 read /wiki/...` 竖排卡片，成功/失败徽标，点击展开参数与结果预览，wiki 页面步骤可一键在右侧打开）→ **最终回答**卡片（Markdown 渲染、出处 chip、可点击的 `[[wikilink]]`、查阅页面按钮、token/耗时统计）；底部输入框（Enter 发送，Shift+Enter 换行）；空会话显示场景欢迎页与动态示例问题
+- **右栏（文档查看器）**：顶部 `文档` 下拉选择（按 前置页/实体/指标/关系/开放问题 分组）+ 全文搜索（`/` 聚焦，命中行高亮）；正文渲染 wiki 页面（出处 chip、wikilink 跳转、反向链接/出链按钮），点击对话里的“查阅页面/在右侧查看该页面/引用链接”都会在右栏打开对应页面
+- **弹层**：语料与更新（上传 Word/Excel/PPT/PDF/CSV/HTML/文本、粘贴文本、删除文档、构建/增量更新/全量重建、进度日志、版本快照恢复）；场景管理（切换/新建/删除）；链接图谱（力导向图）
+- **`?ask=...`**：打开页面自动发起提问（新会话或当前会话），便于分享问题链接
 
 ## 后端 API
 
@@ -100,8 +99,8 @@ python -m uvicorn kw_local.server:app --port 8765 # 等价写法
 | GET/POST | `/api/scenes` | 列出 / 新建场景 |
 | GET/DELETE | `/api/scenes/{id}` | 场景信息 / 删除场景 |
 | GET | `/api/scenes/{id}/tree` · `page/{slug}` · `search?q=` · `graph` | 读取与检索 |
-| POST | `/api/scenes/{id}/ask` | 检索问答（记录提问历史） |
-| GET | `/api/scenes/{id}/queries` | 最近提问 |
+| POST | `/api/scenes/{id}/ask` | 检索问答：`{"question":"…","session_id":"可选"}`，返回 `record`（含 `steps` 工具步骤、`consulted` 查阅页面）与更新后的 `session`；不传 `session_id` 自动新建会话 |
+| GET | `/api/scenes/{id}/sessions` · `sessions/{sid}` · DELETE `sessions/{sid}` | 会话列表 / 会话详情 / 删除会话 |
 | GET/POST | `/api/scenes/{id}/docs` | 列出文档状态 / 添加粘贴文本（自动补 `[SOURCE: ...]` 头） |
 | POST | `/api/scenes/{id}/docs/upload` | 上传 Word/Excel/PPT/PDF/CSV/HTML/文本（multipart `files`），服务端转纯文本入库 |
 | DELETE | `/api/scenes/{id}/docs/{name}` | 删除一份语料文档（未入库直接移除；已入库同时清 manifest，Wiki 需“全量重建”才会清除） |

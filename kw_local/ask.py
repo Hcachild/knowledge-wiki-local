@@ -21,4 +21,5 @@ def ask(settings: Settings, question: str, *, verbose: bool = True):
         max_turns=24,
         max_result_chars=settings.tool_result_chars,
         verbose=verbose,
+        collect_steps=True,
     ), llm

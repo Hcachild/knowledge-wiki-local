@@ -18,6 +18,7 @@ class AgentResult:
     seconds: float
     errors: list[str] = field(default_factory=list)
     trace: list[str] = field(default_factory=list)
+    steps: list[dict] = field(default_factory=list)
 
 
 def run_agent(
@@ -31,12 +32,14 @@ def run_agent(
     max_turns: int = 48,
     max_result_chars: int = 40000,
     verbose: bool = True,
+    collect_steps: bool = False,
 ) -> AgentResult:
     messages: list[dict] = [{"role": "user", "content": task}]
     started = time.time()
     tool_calls = 0
     errors: list[str] = []
     trace: list[str] = []
+    steps: list[dict] = []
     final_text = ""
 
     for turn in range(1, max_turns + 1):
@@ -67,9 +70,28 @@ def run_agent(
             args = dict(block.input or {})
             label = args.get("path") or args.get("pattern") or ""
             trace.append(f"{block.name} {label}".strip())
+            t0 = time.time()
             out = dispatch(tools, block.name, args)
+            elapsed_ms = int((time.time() - t0) * 1000)
             if out.startswith("ERROR:"):
                 errors.append(f"{block.name}({label}): {out[:200]}")
+            if collect_steps:
+                safe_args: dict = {}
+                for k, v in args.items():
+                    if isinstance(v, (int, float, bool)) or v is None:
+                        safe_args[k] = v
+                    else:
+                        s = str(v)
+                        safe_args[k] = s if len(s) <= 160 else s[:160] + "…"
+                steps.append({
+                    "n": tool_calls,
+                    "tool": block.name,
+                    "args": safe_args,
+                    "ok": not out.startswith("ERROR:"),
+                    "ms": elapsed_ms,
+                    "chars": len(out),
+                    "preview": out[:1200],
+                })
             if verbose:
                 print(f"    [{name}] {block.name} {label} -> {out.splitlines()[0][:100] if out else ''}")
             if len(out) > max_result_chars:
@@ -88,4 +110,5 @@ def run_agent(
         seconds=time.time() - started,
         errors=errors,
         trace=trace,
+        steps=steps,
     )

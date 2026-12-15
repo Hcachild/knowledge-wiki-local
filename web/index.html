@@ -6,88 +6,88 @@
   <title>LLM Wiki — 场景研究桌</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="vibe-body">
   <div class="grain" aria-hidden="true"></div>
 
-  <header class="masthead">
-    <div class="mast-left">
-      <div class="eyebrow">LLM Wiki <span class="dot">·</span> 场景研究桌 <span class="dot">·</span> <span id="sceneIdLabel">—</span></div>
-      <h1 class="wordmark" id="wordmark">载入中…</h1>
-      <div class="tagline" id="tagline">从语料构建的知识维基</div>
-    </div>
-
-    <div class="mast-right">
-      <button id="sceneBtn" class="scene-btn" type="button" title="切换或新建场景">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 7.5h7l2 2h7v9.5H4z"></path>
-          <path d="M4 7.5V5h6l1.5 2.5"></path>
-        </svg>
-        <span id="sceneBtnName">场景</span>
-        <span class="caret">▾</span>
-      </button>
-
-      <div class="search-wrap">
-        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6.5"></circle>
-          <path d="M15.5 15.5 21 21"></path>
-        </svg>
-        <input id="search" type="search" placeholder="搜索当前场景的记录 — 名称、数字、条款…" autocomplete="off" spellcheck="false">
-        <kbd class="search-kbd">/</kbd>
-        <div id="searchResults" class="search-results hidden"></div>
+  <div class="app">
+    <!-- ============================== left: sessions ============================== -->
+    <aside class="sidebar">
+      <div class="sb-brand">
+        <div class="sb-eyebrow">LLM Wiki <span class="dot">·</span> 场景研究桌</div>
+        <button id="sceneBtn" class="sb-scene-btn" type="button" title="切换或新建场景">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7.5h7l2 2h7v9.5H4z"></path>
+            <path d="M4 7.5V5h6l1.5 2.5"></path>
+          </svg>
+          <span id="sceneBtnName">场景</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="sb-scene-meta" id="sceneMetaLine">—</div>
       </div>
 
-      <button id="mapBtn" class="map-btn" type="button" title="打开链接图谱">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="6" cy="12" r="2.2"></circle>
-          <circle cx="17" cy="6" r="2.2"></circle>
-          <circle cx="18" cy="17" r="2.2"></circle>
-          <path d="M8 11l7-4M8.4 13.2l7.6 2.8M17.4 8.2l.4 6.6"></path>
-        </svg>
-        图谱
-      </button>
-    </div>
+      <button id="newSessionBtn" class="sb-new" type="button">＋ 新会话</button>
 
-    <div class="stats" id="stats">
-      <div class="stat"><span class="stat-num" id="statPages">—</span><span class="stat-label">页面</span></div>
-      <div class="stat"><span class="stat-num" id="statChars">—</span><span class="stat-label">字符</span></div>
-      <div class="stat"><span class="stat-num" id="statModel">—</span><span class="stat-label">模型</span></div>
-    </div>
-  </header>
+      <div class="sb-section-label">会话 <span id="sessionCount"></span></div>
+      <div id="sessionList" class="sb-sessions"></div>
 
-  <main class="desk">
-    <nav class="rail" id="rail" aria-label="知识库目录"></nav>
-
-    <section class="sheet" id="sheet" aria-live="polite">
-      <div class="empty-state">
-        <div class="empty-mark">§</div>
-        <h2>打开档案中的一页</h2>
-        <p>在左侧选一个实体、指标页或红旗清单。这里的内容都由 wiki 构建流程写入，每条事实都带出处。</p>
+      <div class="sb-foot">
+        <button id="opsBtn" class="sb-foot-btn" type="button">▤ 语料与更新</button>
+        <button id="mapBtn" class="sb-foot-btn" type="button">◈ 链接图谱</button>
+        <button id="manageBtn" class="sb-foot-btn" type="button">⚙ 场景管理</button>
       </div>
-    </section>
+    </aside>
 
-    <aside class="aside">
-      <section class="ask-card">
-        <div class="card-kicker">读取 · 检索问答</div>
-        <h3>问问知识库</h3>
-        <form id="askForm">
-          <textarea id="askInput" rows="3" placeholder="例如：General Atlantic 套现了多少，又滚存了多少？" spellcheck="false"></textarea>
-          <div class="ask-row">
-            <span class="ask-hint">只读 · 标出处 · 没有就明说没有</span>
-            <button id="askBtn" type="submit">提问 <span class="arrow">→</span></button>
-          </div>
-        </form>
-        <div class="ask-samples" id="askSamples">
-          <button type="button" data-q="Permira 私有化交易的每股现金对价是多少，何时生效？">每股对价与生效日</button>
-          <button type="button" data-q="Squarespace 同意把 Tock LLC 卖给谁，卖了多少钱？">Tock 出售案</button>
-          <button type="button" data-q="Squarespace 2023 财年调整后 EBITDA 是多少？">一个语料里没有的数字</button>
+    <!-- ============================== center: chat ============================== -->
+    <main class="chat-pane">
+      <header class="chat-head">
+        <div class="chat-head-main">
+          <div class="chat-head-kicker">Vibe Research · 对话式检索</div>
+          <div class="chat-head-title" id="chatTitle">新会话</div>
         </div>
-        <div id="askHistory" class="ask-history"></div>
-        <div id="askResult" class="ask-result hidden"></div>
-      </section>
+        <div class="chat-head-sub">只读分析员 · 引用出处 · 没有就明说没有</div>
+      </header>
+
+      <div id="chatScroll" class="chat-scroll" aria-live="polite"></div>
+
+      <div class="composer-wrap">
+        <form id="askForm" class="composer">
+          <textarea id="askInput" rows="2" placeholder="向当前场景的知识库提问…（Enter 发送，Shift+Enter 换行）" spellcheck="false"></textarea>
+          <button id="askBtn" type="submit" class="send-btn">发送 <span class="arrow">→</span></button>
+        </form>
+        <div class="composer-hint">只读 · 每条事实标注出处 · 回答会引用 wiki 页面并在右侧可查</div>
+      </div>
+    </main>
+
+    <!-- ============================== right: document viewer ============================== -->
+    <aside class="doc-pane">
+      <div class="doc-head">
+        <div class="doc-head-row">
+          <div class="doc-title-label">文档</div>
+          <select id="docSelect" class="doc-select" title="选择要查看的文档"></select>
+        </div>
+        <div class="doc-search-wrap">
+          <input id="docSearch" type="search" placeholder="全文搜索当前 wiki…" autocomplete="off" spellcheck="false">
+          <div id="docSearchResults" class="search-results doc-search-results hidden"></div>
+        </div>
+      </div>
+      <div id="docView" class="doc-view"></div>
+    </aside>
+  </div>
+
+  <!-- ============================== modals ============================== -->
+
+  <div id="opsModal" class="ops-modal hidden" role="dialog" aria-label="语料与更新">
+    <div class="ops-sheet">
+      <div class="map-head">
+        <div>
+          <div class="card-kicker">创建 · 更新 · 版本</div>
+          <h2 class="map-title">语料与更新</h2>
+          <p class="map-sub">上传或删除语料，构建 / 增量更新 Wiki，查看任务进度与版本快照。</p>
+        </div>
+        <button id="opsClose" class="map-close" type="button">关闭 ✕</button>
+      </div>
 
       <section class="ops-card" id="opsCard">
-        <div class="card-kicker">创建 · 更新 · 版本</div>
-        <h3>语料与更新</h3>
         <div class="ops-status">
           <div class="ops-line"><span>语料文档</span><b id="opsDocs">—</b></div>
           <div class="ops-line"><span>待处理</span><b id="opsPending">—</b></div>
@@ -124,14 +124,8 @@
           <ul id="snapList" class="snap-list"></ul>
         </details>
       </section>
-
-      <section class="links-card" id="linksCard">
-        <div class="card-kicker">关联</div>
-        <h3>引用关系</h3>
-        <div id="backlinks" class="link-list"><span class="muted">打开一页可查看它的引用关系。</span></div>
-      </section>
-    </aside>
-  </main>
+    </div>
+  </div>
 
   <div id="mapView" class="map-view hidden" role="dialog" aria-label="链接图谱">
     <div class="map-head">
@@ -158,7 +152,7 @@
         <div>
           <div class="card-kicker">实验场景</div>
           <h2 class="map-title">场景管理</h2>
-          <p class="map-sub">每个场景拥有独立的语料、Wiki、快照与提问记录，互不干扰。</p>
+          <p class="map-sub">每个场景拥有独立的语料、Wiki、快照与会话，互不干扰。</p>
         </div>
         <button id="sceneClose" class="map-close" type="button">关闭 ✕</button>
       </div>

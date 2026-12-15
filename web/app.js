@@ -1,4 +1,4 @@
-/* LLM Wiki — multi-scene client */
+/* LLM Wiki — Vibe layout: sessions (left) · chat + tool timeline (center) · document viewer (right) */
 (() => {
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -22,11 +22,14 @@
     docs: [],
     pending: 0,
     snapshots: [],
-    queries: [],
     job: null,
     graph: null,
-    current: null,
+    current: null,       // current right-panel page
+    docSlug: null,
+    sessions: [],
+    activeSession: null,
     pendingQuery: '',
+    autoAsk: null,
     asking: false,
     jobTimer: null,
     mapOpen: false,
@@ -87,18 +90,33 @@
 
   function parseHash() {
     const h = location.hash || '';
-    const m = h.match(/^#\/s\/([^/]+)\/(?:page\/(.+)|(map))$/);
-    if (!m) return null;
-    return { scene: decodeURIComponent(m[1]), view: m[3] ? 'map' : 'page', slug: m[2] ? decodeURIComponent(m[2]) : null };
+    let m = h.match(/^#\/s\/([^/]+)\/page\/(.+)$/);
+    if (m) return { scene: decodeURIComponent(m[1]), view: 'page', slug: decodeURIComponent(m[2]) };
+    m = h.match(/^#\/s\/([^/]+)\/map$/);
+    if (m) return { scene: decodeURIComponent(m[1]), view: 'map', slug: null };
+    m = h.match(/^#\/s\/([^/]+)\/?$/);
+    if (m) return { scene: decodeURIComponent(m[1]), view: 'chat', slug: null };
+    return null;
   }
 
-  function sceneHash(sid, rest) {
-    return `#/s/${encodeURIComponent(sid)}/${rest}`;
+  function sceneHash(sid, rest = '') {
+    return rest ? `#/s/${encodeURIComponent(sid)}/${rest}` : `#/s/${encodeURIComponent(sid)}`;
   }
 
-  function navigate(slug) {
+  function navigateDoc(slug) {
     if (!state.sceneId) return;
-    location.hash = sceneHash(state.sceneId, `page/${encodeURI(slug)}`);
+    const target = sceneHash(state.sceneId, `page/${encodeURI(slug)}`);
+    if (location.hash === target) { openDoc(slug); return; }
+    location.hash = target;
+  }
+
+  function defaultDocSlug() {
+    const tree = state.tree;
+    if (!tree || !tree.total) return null;
+    const root = tree.sections.root || [];
+    if (root.some((p) => p.slug === '_index')) return '_index';
+    const first = Object.values(tree.sections)[0];
+    return first && first.length ? first[0].slug : null;
   }
 
   async function handleRoute() {
@@ -108,18 +126,21 @@
       if (!state.scenes.length) { renderNoScene(); return; }
       const stored = localStorage.getItem('kw:scene');
       const pick = state.scenes.find((s) => s.id === stored) || state.scenes[0];
-      location.hash = sceneHash(pick.id, 'page/_index');
+      location.hash = sceneHash(pick.id);
       return;
     }
-    if (parsed.scene !== state.sceneId) {
+    if (parsed.scene !== state.sceneId || !state.meta) {
       const ok = await loadScene(parsed.scene);
       if (!ok) return;
     }
-    if (parsed.view === 'map') {
-      await showMapView();
+    if (parsed.view === 'map') { await showMapView(); return; }
+    hideMapView();
+    if (!state.tree || !state.tree.total) { renderEmptyDoc(); return; }
+    if (parsed.view === 'page' && parsed.slug) {
+      await openDoc(parsed.slug, { updateHash: false });
     } else {
-      hideMapView();
-      loadPage(parsed.slug || '_index');
+      const slug = state.docSlug || defaultDocSlug();
+      if (slug) await openDoc(slug, { updateHash: false });
     }
   }
 
@@ -136,13 +157,13 @@
 
   async function loadScene(sid) {
     try {
-      const [meta, tree, docsData, snaps, queries, jobData] = await Promise.all([
+      const [meta, tree, docsData, snaps, jobData, sessionsData] = await Promise.all([
         getJSON(`/api/scenes/${encodeURIComponent(sid)}`),
         getJSON(`/api/scenes/${encodeURIComponent(sid)}/tree`),
         getJSON(`/api/scenes/${encodeURIComponent(sid)}/docs`),
         getJSON(`/api/scenes/${encodeURIComponent(sid)}/snapshots`),
-        getJSON(`/api/scenes/${encodeURIComponent(sid)}/queries?limit=8`),
         getJSON(`/api/scenes/${encodeURIComponent(sid)}/job`),
+        getJSON(`/api/scenes/${encodeURIComponent(sid)}/sessions`),
       ]);
       state.sceneId = sid;
       state.meta = meta;
@@ -150,28 +171,44 @@
       state.docs = docsData.docs || [];
       state.pending = docsData.pending || 0;
       state.snapshots = snaps.snapshots || [];
-      state.queries = queries.queries || [];
       state.job = jobData.job || null;
+      state.sessions = sessionsData.sessions || [];
       state.graph = null;
       state.current = null;
+      state.docSlug = null;
+      state.activeSession = null;
+      state.pendingQuery = '';
       localStorage.setItem('kw:scene', sid);
 
-      renderHeader();
-      renderRail();
+      renderSceneChrome();
+      populateDocSelect();
       renderOps();
-      renderAskHistory();
-      renderEmptyLinks();
-      $('#askResult').classList.add('hidden');
 
-      if (state.job && state.job.state === 'running') startJobPolling();
-      else stopJobPolling();
+      const stored = localStorage.getItem('kw:session:' + sid);
+      const target = state.sessions.find((s) => s.id === stored) || state.sessions[0] || null;
+      if (target) {
+        try {
+          const detail = await getJSON(sceneUrl('/sessions/' + encodeURIComponent(target.id)));
+          state.activeSession = detail.session;
+        } catch (_) { state.activeSession = null; }
+      }
+      renderSessions();
+      renderChat();
+
+      if (state.job && state.job.state === 'running') startJobPolling(); else stopJobPolling();
+
+      if (state.autoAsk) {
+        const q = state.autoAsk;
+        state.autoAsk = null;
+        setTimeout(() => submitAsk(q), 200);
+      }
       return true;
     } catch (e) {
       toast('场景加载失败：' + e.message);
       await refreshScenes();
       const fallback = state.scenes.find((s) => s.id !== sid) || state.scenes[0];
       if (fallback) {
-        location.hash = sceneHash(fallback.id, 'page/_index');
+        location.hash = sceneHash(fallback.id);
       } else {
         state.sceneId = null;
         renderNoScene();
@@ -180,218 +217,437 @@
     }
   }
 
-  function renderHeader() {
+  function renderNoScene() {
+    $('#chatTitle').textContent = '还没有场景';
+    $('#chatScroll').innerHTML = `<div class="welcome"><div class="empty-mark">✎</div><h2>还没有场景</h2><p>点击左下“场景管理”或左上角场景名新建一个实验场景，然后添加语料并构建 Wiki。</p></div>`;
+    $('#docView').innerHTML = '';
+    $('#docSelect').innerHTML = '<option value="">（暂无场景）</option>';
+    $('#docSelect').disabled = true;
+    $('#sceneBtnName').textContent = '场景';
+    $('#sceneMetaLine').textContent = '—';
+    $('#sessionList').innerHTML = '';
+    $('#sessionCount').textContent = '(0)';
+  }
+
+  function renderSceneChrome() {
     const m = state.meta;
     if (!m) return;
-    $('#wordmark').textContent = m.name;
-    $('#tagline').textContent = m.description || '从语料构建的知识维基';
-    $('#sceneIdLabel').textContent = m.id;
     $('#sceneBtnName').textContent = m.name;
-    $('#statPages').textContent = m.pages;
-    $('#statChars').textContent = fmt(m.chars || 0);
-    $('#statModel').textContent = m.model || '—';
+    $('#sceneMetaLine').textContent = `${m.pages} 页 · ${fmt(m.chars || 0)} 字符 · ${m.model || '—'}`;
     document.title = `${m.name} — LLM Wiki`;
   }
 
-  function renderNoScene() {
-    $('#sheet').innerHTML = `<div class="empty-state"><div class="empty-mark">✎</div>
-      <h2>还没有场景</h2><p>点击右上角“场景”新建一个实验场景，然后添加语料并构建 Wiki。</p></div>`;
-    $('#rail').innerHTML = '';
-  }
+  /* ------------------------------------------------------------------ sessions (left) */
 
-  /* ------------------------------------------------------------------ rail */
-
-  function renderRail() {
-    const rail = $('#rail');
-    const tree = state.tree;
-    if (!tree || !tree.total) {
-      rail.innerHTML = '<div class="rail-empty">这个场景还没有 Wiki 页面。<br>在右侧添加语料后点击“构建 Wiki”。</div>';
+  function renderSessions() {
+    const box = $('#sessionList');
+    $('#sessionCount').textContent = `(${state.sessions.length})`;
+    if (!state.sessions.length) {
+      box.innerHTML = '<div class="sb-empty">还没有会话。<br>点击「新会话」开始提问。</div>';
       return;
     }
-    const order = ['root', 'entities', 'metrics', 'relations', 'open_questions'];
-    const rootOrder = ['_index', 'escalations', 'SKILL', '_schema'];
-    const keys = order.filter((k) => tree.sections[k]).concat(Object.keys(tree.sections).filter((k) => !order.includes(k)));
-    rail.innerHTML = keys.map((key) => {
-      let items = tree.sections[key];
-      if (key === 'root') {
-        items = items.slice().sort((a, b) => {
-          const ia = rootOrder.indexOf(a.slug), ib = rootOrder.indexOf(b.slug);
-          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-        });
-      }
-      const rows = items.map((p) => {
-        const title = key === 'root' ? (ROOT_LABELS[p.slug] || p.title) : pretty(p.slug, p.title);
-        const meta = key === 'root' ? p.slug : `${TYPE_LABELS[p.type] || p.type || '笔记'} · ${fmt(p.chars)}`;
-        return `<button class="rail-item" data-slug="${esc(p.slug)}" type="button" title="${esc(p.description || title)}">
-          <span class="ri-title">${esc(title)}</span>
-          <span class="ri-meta">${esc(meta)}</span>
-        </button>`;
-      }).join('');
-      return `<div class="rail-sec">
-        <div class="sec-head"><span class="sec-name">${esc(SECTION_LABELS[key] || key)}</span><span class="sec-count">${String(items.length).padStart(2, '0')}</span></div>
-        ${rows}
+    box.innerHTML = state.sessions.map((s) => {
+      const active = state.activeSession && state.activeSession.id === s.id;
+      return `<div class="sess-item${active ? ' active' : ''}" data-id="${esc(s.id)}" role="button" tabindex="0" title="${esc(s.title || '')}">
+        <div class="sess-main">
+          <div class="sess-title">${esc(s.title || '未命名会话')}</div>
+          <div class="sess-meta">${esc(fmtTime(s.updated_at))} · ${s.message_count} 条</div>
+        </div>
+        <button class="sess-del" type="button" data-id="${esc(s.id)}" title="删除会话">✕</button>
       </div>`;
     }).join('');
   }
 
-  function setActiveRail(slug) {
-    $$('.rail-item').forEach((b) => b.classList.toggle('active', b.dataset.slug === slug));
+  function bindSessions() {
+    $('#newSessionBtn').addEventListener('click', () => {
+      state.activeSession = null;
+      if (state.sceneId) localStorage.removeItem('kw:session:' + state.sceneId);
+      renderSessions();
+      renderChat();
+      $('#askInput').focus();
+    });
+    $('#sessionList').addEventListener('click', async (e) => {
+      const del = e.target.closest('.sess-del');
+      if (del) {
+        e.stopPropagation();
+        if (!confirm('删除这个会话？其中的问答记录会一并删除。')) return;
+        try {
+          const res = await delJSON(sceneUrl('/sessions/' + encodeURIComponent(del.dataset.id)));
+          state.sessions = res.sessions || [];
+          if (state.activeSession && state.activeSession.id === del.dataset.id) {
+            state.activeSession = null;
+            localStorage.removeItem('kw:session:' + state.sceneId);
+          }
+          renderSessions();
+          renderChat();
+        } catch (err) { toast('删除失败：' + err.message); }
+        return;
+      }
+      const item = e.target.closest('.sess-item');
+      if (item) openSession(item.dataset.id);
+    });
   }
 
-  $('#rail').addEventListener('click', (e) => {
-    const btn = e.target.closest('.rail-item');
-    if (btn) navigate(btn.dataset.slug);
-  });
-
-  /* ------------------------------------------------------------------ page view */
-
-  function renderEmptyScene() {
-    const hasDocs = state.docs.length > 0;
-    const running = state.job && state.job.state === 'running';
-    $('#sheet').innerHTML = `<div class="empty-state">
-      <div class="empty-mark">✎</div>
-      <h2>这个场景还没有 Wiki</h2>
-      <p>${hasDocs
-        ? `语料里已有 ${state.docs.length} 篇文档。${running ? '正在构建中，进度见右侧“语料与更新”。' : '点击下方按钮开始构建。'}`
-        : '先在右侧“语料与更新”里添加文档，再点击“构建 Wiki”。'}</p>
-      ${hasDocs && !running ? '<button id="buildNowBtn" class="primary-btn big" type="button">开始构建 Wiki</button>' : ''}
-    </div>`;
-    const btn = $('#buildNowBtn');
-    if (btn) btn.addEventListener('click', () => startJob('build'));
-  }
-
-  async function loadPage(slug) {
-    const sheet = $('#sheet');
-    if (!state.tree || !state.tree.total) {
-      setActiveRail(null);
-      renderEmptyScene();
-      renderEmptyLinks();
-      return;
-    }
-    setActiveRail(slug);
-    let page;
+  async function openSession(id) {
     try {
-      page = await getJSON(sceneUrl('/page/' + encodeURI(slug)));
-    } catch (err) {
-      sheet.innerHTML = `<div class="empty-state"><div class="empty-mark">∅</div><h2>档案里没有这一页</h2><p>${esc(slug)} 不在当前场景的知识库中。</p></div>`;
+      const data = await getJSON(sceneUrl('/sessions/' + encodeURIComponent(id)));
+      state.activeSession = data.session;
+      localStorage.setItem('kw:session:' + state.sceneId, id);
+      renderSessions();
+      renderChat();
+    } catch (err) { toast('会话加载失败：' + err.message); }
+  }
+
+  /* ------------------------------------------------------------------ chat (center) */
+
+  function formatAnswer(answer) {
+    const lines = String(answer || '').split(/\r?\n/);
+    const inline = (t) => {
+      let x = esc(t);
+      x = x.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      x = x.replace(/\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]/g, (m, target, label) => {
+        const slug = target.trim();
+        if (slug.startsWith('#')) return m;
+        const text = (label || target).trim();
+        return `<a class="wl qwl" href="#" data-slug="${slug}">${text}</a>`;
+      });
+      x = x.replace(/\[sources?:\s*([^|\]]+?)(?:\s*\|\s*as-of:\s*([^\]]+?))?\]/gi,
+        (_m, doc, date) => `<span class="cite">${doc.trim()}${date ? `<span class="cite-date">${date.trim()}</span>` : ''}</span>`);
+      return x;
+    };
+    let html = '';
+    let inList = false;
+    for (const line of lines) {
+      const t = line.trim();
+      if (/^[-*]\s+/.test(t)) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        html += `<li>${inline(t.replace(/^[-*]\s+/, ''))}</li>`;
+      } else {
+        if (inList) { html += '</ul>'; inList = false; }
+        if (t) html += `<p>${inline(t)}</p>`;
+      }
+    }
+    if (inList) html += '</ul>';
+    return html || '<p>（空回答）</p>';
+  }
+
+  function stepTarget(s) {
+    const a = s.args || {};
+    if (a.path) return a.path + (a.offset && a.offset > 1 ? ` @${a.offset}` : '');
+    if (a.pattern) return a.pattern;
+    return '';
+  }
+
+  function renderSteps(steps) {
+    if (!steps || !steps.length) return '';
+    const rows = steps.map((s) => {
+      const a = s.args || {};
+      const argsText = Object.entries(a).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join('  ');
+      const preview = (s.preview || '').trim();
+      return `<div class="step">
+        <button class="step-head" type="button">
+          <span class="step-dot ${s.ok ? 'ok' : 'fail'}"></span>
+          <span class="step-no">TOOL ${String(s.n).padStart(2, '0')}</span>
+          <span class="step-tool">${esc(s.tool)}</span>
+          <span class="step-target">${esc(stepTarget(s))}</span>
+          <span class="step-status ${s.ok ? 'ok' : 'fail'}">${s.ok ? '成功' : '失败'}</span>
+          <span class="step-chev">▾</span>
+        </button>
+        <div class="step-body">
+          ${argsText ? `<div class="step-args">${esc(argsText)}</div>` : ''}
+          ${preview ? `<pre class="step-preview">${esc(preview)}</pre>` : ''}
+          ${s.slug ? `<button type="button" class="step-open" data-slug="${esc(s.slug)}">在右侧查看该页面 →</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="steps"><div class="steps-title">工具调用流程 · ${steps.length} 步</div>${rows}</div>`;
+  }
+
+  function renderConsulted(list) {
+    if (!list || !list.length) return '';
+    return `<div class="ask-consulted"><span class="ac-label">查阅页面</span>${list.map((c) =>
+      `<button class="ac-link" type="button" data-slug="${esc(c.slug)}">${esc(pretty(c.slug, c.title))}</button>`).join('')}</div>`;
+  }
+
+  function renderMeta(rec) {
+    const u = rec.usage || {};
+    return `<div class="ask-meta">
+      <span>${rec.tool_calls || 0} 次工具调用</span>
+      <span>${u.calls || 0} 次模型调用</span>
+      <span>${fmt((u.input_tokens || 0) + (u.output_tokens || 0))} token</span>
+    </div>`;
+  }
+
+  function welcomeHtml() {
+    const tree = state.tree || { total: 0, sections: {} };
+    if (!tree.total) {
+      const hasDocs = state.docs.length > 0;
+      const running = state.job && state.job.state === 'running';
+      return `<div class="welcome">
+        <div class="empty-mark">✎</div>
+        <h2>这个场景还没有 Wiki</h2>
+        <p>${hasDocs
+          ? `语料里已有 ${state.docs.length} 篇文档。${running ? '正在构建中，打开左下“语料与更新”查看进度。' : '点击下方按钮开始构建，或先在“语料与更新”里调整文档。'}`
+          : '先在左下“语料与更新”里添加文档，再回来构建。'}</p>
+        <div class="welcome-actions">
+          ${hasDocs && !running ? '<button id="buildNowBtn" class="primary-btn big" type="button">开始构建 Wiki</button>' : ''}
+          <button id="openOpsBtn2" class="ghost-btn" type="button">打开语料与更新</button>
+        </div>
+      </div>`;
+    }
+    const ents = (tree.sections.entities || []).slice(0, 2).map((p) => pretty(p.slug, p.title));
+    const samples = [
+      '总结当前知识库的核心内容',
+      ...ents.map((e) => `关于“${e}”有哪些关键事实？`),
+      '知识库里有哪些冲突、旧值或风险点？',
+    ].slice(0, 4);
+    return `<div class="welcome">
+      <div class="welcome-kicker">${esc(state.meta.name)}</div>
+      <h2>向知识库提问，答案只读、带出处</h2>
+      <p>${esc(state.meta.description || '从语料构建的知识维基')}</p>
+      <div class="sample-grid">${samples.map((q) => `<button type="button" class="sample-q" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="welcome-hint">提问后这里会显示工具调用流程（读取 / 搜索 / 列出文件）和最终回答；右侧可随时切换文档对照查看。</div>
+    </div>`;
+  }
+
+  function messageHtml(m) {
+    const rec = m.record || {};
+    return `<div class="msg user">
+        <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">${esc(fmtTime(m.at))}</span></div>
+        <div class="user-bubble">${esc(m.question)}</div>
+      </div>
+      <div class="msg assistant">
+        <div class="msg-head"><span class="msg-who">知识库分析员</span><span class="msg-time">${rec.seconds != null ? rec.seconds + ' 秒 · ' : ''}${esc(fmtTime(m.at))}</span></div>
+        ${renderSteps(rec.steps || [])}
+        <div class="final-card">
+          <div class="final-kicker">最终回答</div>
+          <div class="final-text">${formatAnswer(rec.answer || '')}</div>
+          ${renderConsulted(rec.consulted || [])}
+          ${renderMeta(rec)}
+        </div>
+      </div>`;
+  }
+
+  function renderChat() {
+    const box = $('#chatScroll');
+    const sess = state.activeSession;
+    $('#chatTitle').textContent = sess ? (sess.title || '会话') : '新会话';
+    if (!sess || !sess.messages || !sess.messages.length) {
+      box.innerHTML = welcomeHtml();
       return;
     }
-    state.current = page;
+    box.innerHTML = sess.messages.map(messageHtml).join('');
+    scrollChatBottom();
+  }
 
+  function scrollChatBottom() {
+    const el = $('#chatScroll');
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+
+  function pendingHtml(q) {
+    return `<div class="msg user">
+        <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">刚刚</span></div>
+        <div class="user-bubble">${esc(q)}</div>
+      </div>
+      <div class="msg assistant">
+        <div class="msg-head"><span class="msg-who">知识库分析员</span><span class="msg-time">思考中…</span></div>
+        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在查阅知识库并调用工具…</div>
+      </div>`;
+  }
+
+  async function submitAsk(question) {
+    const q = (question || '').trim();
+    if (!q || state.asking || !state.sceneId) return;
+    const sid = state.sceneId;
+    state.asking = true;
+    const btn = $('#askBtn');
+    btn.disabled = true;
+    const box = $('#chatScroll');
+    const hadMessages = !!(state.activeSession && state.activeSession.messages && state.activeSession.messages.length);
+    if (hadMessages) box.insertAdjacentHTML('beforeend', pendingHtml(q));
+    else box.innerHTML = pendingHtml(q);
+    scrollChatBottom();
+    $('#askInput').value = '';
+    try {
+      const data = await postJSON(sceneUrl('/ask'), {
+        question: q,
+        session_id: state.activeSession ? state.activeSession.id : null,
+      });
+      if (state.sceneId !== sid) return;
+      state.activeSession = data.session;
+      localStorage.setItem('kw:session:' + sid, data.session_id);
+      try {
+        const list = await getJSON(sceneUrl('/sessions'));
+        state.sessions = list.sessions || [];
+      } catch (_) { /* keep old list */ }
+      renderSessions();
+      renderChat();
+    } catch (err) {
+      if (state.sceneId === sid) {
+        renderChat();
+        box.insertAdjacentHTML('beforeend', `<div class="msg assistant"><div class="final-card error-card"><div class="final-kicker">请求失败</div><div class="final-text">${esc(err.message)}</div></div></div>`);
+        scrollChatBottom();
+      }
+    } finally {
+      state.asking = false;
+      btn.disabled = false;
+    }
+  }
+
+  function bindChat() {
+    const form = $('#askForm');
+    const input = $('#askInput');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAsk(input.value);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        submitAsk(input.value);
+      }
+    });
+    $('#chatScroll').addEventListener('click', (e) => {
+      if (e.target.closest('#buildNowBtn')) {
+        startJob('build');
+        openOpsModal();
+        return;
+      }
+      if (e.target.closest('#openOpsBtn2')) { openOpsModal(); return; }
+      const sample = e.target.closest('.sample-q');
+      if (sample) {
+        input.value = sample.dataset.q;
+        submitAsk(sample.dataset.q);
+        return;
+      }
+      const qwl = e.target.closest('.qwl');
+      if (qwl) { e.preventDefault(); navigateDoc(qwl.dataset.slug); return; }
+      const open = e.target.closest('.step-open');
+      if (open) { navigateDoc(open.dataset.slug); return; }
+      const ac = e.target.closest('.ac-link');
+      if (ac) { navigateDoc(ac.dataset.slug); return; }
+      const head = e.target.closest('.step-head');
+      if (head) {
+        const step = head.closest('.step');
+        if (step) step.classList.toggle('open');
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ document viewer (right) */
+
+  function populateDocSelect() {
+    const sel = $('#docSelect');
+    const tree = state.tree;
+    if (!tree || !tree.total) {
+      sel.innerHTML = '<option value="">（暂无文档）</option>';
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    const order = ['root', 'entities', 'metrics', 'relations', 'open_questions'];
+    const keys = order.filter((k) => tree.sections[k]).concat(Object.keys(tree.sections).filter((k) => !order.includes(k)));
+    let html = '';
+    for (const key of keys) {
+      const items = tree.sections[key];
+      if (!items || !items.length) continue;
+      html += `<optgroup label="${esc(SECTION_LABELS[key] || key)}">` + items.map((p) => {
+        const label = key === 'root' ? (ROOT_LABELS[p.slug] || p.title) : pretty(p.slug, p.title);
+        return `<option value="${esc(p.slug)}">${esc(label)}</option>`;
+      }).join('') + '</optgroup>';
+    }
+    sel.innerHTML = html;
+  }
+
+  function renderEmptyDoc() {
+    const sel = $('#docSelect');
+    sel.innerHTML = '<option value="">（暂无文档）</option>';
+    sel.disabled = true;
+    state.docSlug = null;
+    state.current = null;
+    $('#docView').innerHTML = `<div class="empty-state doc-empty"><div class="empty-mark">✎</div>
+      <h2>还没有可查看的文档</h2>
+      <p>这个场景还没有 Wiki 页面。在左下“语料与更新”里添加文档并构建后，就能在这里浏览。</p></div>`;
+  }
+
+  async function openDoc(slug, { updateHash = false } = {}) {
+    if (!state.sceneId) return;
+    if (updateHash) { navigateDoc(slug); return; }
+    const docView = $('#docView');
+    try {
+      const page = await getJSON(sceneUrl('/page/' + encodeURI(slug)));
+      state.docSlug = page.slug;
+      state.current = page;
+      const sel = $('#docSelect');
+      if (sel && sel.value !== page.slug) sel.value = page.slug;
+      renderDocument(page);
+      if (state.pendingQuery) {
+        const q = state.pendingQuery;
+        state.pendingQuery = '';
+        highlightQuery(q);
+      }
+    } catch (err) {
+      state.docSlug = null;
+      docView.innerHTML = `<div class="empty-state doc-empty"><div class="empty-mark">∅</div><h2>没有这一页</h2><p>${esc(slug)} 不在当前场景的知识库中。</p></div>`;
+    }
+  }
+
+  function renderDocument(page) {
+    const docView = $('#docView');
     const sectionName = SECTION_LABELS[page.section] || page.section;
     const metaChips = [
       page.type ? `<span class="chip type">${esc(TYPE_LABELS[page.type] || page.type)}</span>` : '',
-      ...(page.aliases || []).slice(0, 6).map((a) => `<span class="chip alias">${esc(a)}</span>`),
+      ...(page.aliases || []).slice(0, 4).map((a) => `<span class="chip alias">${esc(a)}</span>`),
       `<span class="chip dim">${page.lines} 行 · ${fmt(page.chars)} 字符</span>`,
     ].filter(Boolean).join('');
-
-    sheet.innerHTML = `
-      <div class="crumb"><a href="${sceneHash(state.sceneId, 'page/_index')}">索引</a><span class="sep">/</span>${esc(sectionName)}<span class="sep">/</span>${esc(slug.split('/').pop())}</div>
-      <h2 class="page-title">${esc(slug === '_index' ? '索引' : ROOT_LABELS[slug] || pretty(slug, page.title))}</h2>
+    const relBlock = (label, items, empty) => `<div class="doc-rel-block">
+      <div class="card-kicker">${label}</div>
+      <div class="doc-rel-list">${items.length
+        ? items.map((l) => `<button type="button" class="doc-rel" data-slug="${esc(l.slug)}">${esc(pretty(l.slug, l.title))}</button>`).join('')
+        : `<span class="muted">${empty}</span>`}</div>
+    </div>`;
+    docView.innerHTML = `<div class="doc-scroll">
+      <div class="crumb"><a href="${sceneHash(state.sceneId)}">会话</a><span class="sep">/</span>${esc(sectionName)}<span class="sep">/</span>${esc(page.slug.split('/').pop())}</div>
+      <h2 class="page-title">${esc(page.slug === '_index' ? '索引' : ROOT_LABELS[page.slug] || pretty(page.slug, page.title))}</h2>
       ${page.description ? `<p class="page-desc">${esc(page.description)}</p>` : ''}
       <div class="page-meta">${metaChips}</div>
       <article class="prose" id="prose">${page.html}</article>
+      <div class="doc-relations">
+        ${relBlock('被以下页面引用', page.backlinks || [], '还没有页面引用它。')}
+        ${relBlock('引用以下页面', page.outgoing || [], '暂无出链。')}
+      </div>
       <div class="page-foot"><span>${esc(page.slug)}</span><span>${page.backlinks.length} 条反向链接 · ${page.outgoing.length} 条出链</span></div>
-    `;
-    decorateProse();
-    renderLinks(page);
-    sheet.classList.remove('enter');
-    void sheet.offsetWidth;
-    sheet.classList.add('enter');
-    window.scrollTo(0, 0);
-
-    if (state.pendingQuery) {
-      const q = state.pendingQuery;
-      state.pendingQuery = '';
-      highlightQuery(q);
+    </div>`;
+    docView.scrollTop = 0;
+    const prose = $('#prose');
+    if (prose) {
+      $$('h1, h2, h3, h4', prose).forEach((h) => {
+        const id = h.textContent.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '');
+        if (id) h.id = id;
+      });
     }
   }
 
-  function decorateProse() {
-    const prose = $('#prose');
-    if (!prose) return;
-    $$('h1, h2, h3, h4', prose).forEach((h) => {
-      const id = h.textContent.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '');
-      if (id) h.id = id;
+  function bindDocPane() {
+    $('#docSelect').addEventListener('change', (e) => {
+      if (e.target.value) navigateDoc(e.target.value);
     });
-    prose.addEventListener('click', (e) => {
+    $('#docView').addEventListener('click', (e) => {
       const a = e.target.closest('a.wl');
-      if (!a) return;
-      e.preventDefault();
-      if (a.dataset.slug) navigate(a.dataset.slug);
-      else if (a.dataset.anchor) scrollToAnchor(a.dataset.anchor);
-    });
-  }
-
-  function scrollToAnchor(anchor) {
-    const prose = $('#prose');
-    if (!prose) return;
-    const want = anchor.toLowerCase();
-    const heads = $$('h1,h2,h3,h4', prose);
-    const hit = heads.find((h) => h.id === want || h.textContent.trim().toLowerCase().includes(want));
-    if (hit) hit.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else toast(`本节没有“${anchor}”`);
-  }
-
-  function renderEmptyLinks() {
-    $('#backlinks').innerHTML = '<span class="muted">打开一页可查看它的引用关系。</span>';
-  }
-
-  function renderLinks(page) {
-    const box = $('#backlinks');
-    const part = (label, items, empty) => {
-      const rows = items.length
-        ? items.map((l) => `<button class="link-item" type="button" data-slug="${esc(l.slug)}"><span>${esc(pretty(l.slug, l.title))}</span><span class="lk-kind">${esc(KIND_LABELS[l.slug.split('/')[0]] || '笔记')}</span></button>`).join('')
-        : `<span class="muted">${empty}</span>`;
-      return `<div class="card-kicker" style="margin-top:4px">${label}</div>${rows}`;
-    };
-    box.innerHTML = part('被以下页面引用', page.backlinks, '还没有页面引用它。') + part('引用以下页面', page.outgoing, '暂无出链。');
-  }
-
-  document.addEventListener('click', (e) => {
-    const item = e.target.closest('#backlinks .link-item');
-    if (item) navigate(item.dataset.slug);
-  });
-
-  function highlightQuery(q) {
-    const prose = $('#prose');
-    if (!prose || !q) return;
-    const needle = q.toLowerCase();
-    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    let first = null;
-    let count = 0;
-    for (const node of nodes) {
-      const text = node.nodeValue;
-      if (!text || !text.toLowerCase().includes(needle)) continue;
-      const frag = document.createDocumentFragment();
-      let idx = 0, lower = text.toLowerCase();
-      while (idx < text.length) {
-        const found = lower.indexOf(needle, idx);
-        if (found === -1) { frag.appendChild(document.createTextNode(text.slice(idx))); break; }
-        if (found > idx) frag.appendChild(document.createTextNode(text.slice(idx, found)));
-        const mark = document.createElement('mark');
-        mark.className = 'hit';
-        mark.textContent = text.slice(found, found + needle.length);
-        frag.appendChild(mark);
-        if (!first) first = mark;
-        count++;
-        idx = found + needle.length;
-        if (count > 60) { frag.appendChild(document.createTextNode(text.slice(idx))); break; }
+      if (a) {
+        e.preventDefault();
+        if (a.dataset.slug) navigateDoc(a.dataset.slug);
+        else if (a.dataset.anchor) scrollToAnchor(a.dataset.anchor);
+        return;
       }
-      node.parentNode.replaceChild(frag, node);
-    }
-    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
+      const rel = e.target.closest('.doc-rel');
+      if (rel) navigateDoc(rel.dataset.slug);
+    });
 
-  /* ------------------------------------------------------------------ search */
-
-  function bindSearch() {
-    const input = $('#search');
-    const box = $('#searchResults');
+    const input = $('#docSearch');
+    const box = $('#docSearchResults');
     let timer = null;
-
     const hide = () => box.classList.add('hidden');
     const run = async (q) => {
       if (!q) { hide(); return; }
@@ -418,12 +674,10 @@
         box.innerHTML = `<div class="sr-empty">搜索失败：${esc(err.message)}</div>`;
       }
     };
-
     input.addEventListener('input', () => {
       clearTimeout(timer);
       timer = setTimeout(() => run(input.value.trim()), 180);
     });
-    input.addEventListener('focus', () => { if (input.value.trim()) run(input.value.trim()); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { input.blur(); hide(); return; }
       if (e.key === 'Enter') {
@@ -436,10 +690,10 @@
       if (!item) return;
       state.pendingQuery = item.dataset.q || '';
       hide();
-      navigate(item.dataset.slug);
+      navigateDoc(item.dataset.slug);
     });
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.search-wrap')) hide();
+      if (!e.target.closest('.doc-search-wrap')) hide();
     });
     document.addEventListener('keydown', (e) => {
       const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
@@ -450,99 +704,47 @@
     });
   }
 
-  /* ------------------------------------------------------------------ ask */
+  function scrollToAnchor(anchor) {
+    const prose = $('#prose');
+    if (!prose) return;
+    const want = anchor.toLowerCase();
+    const heads = $$('h1,h2,h3,h4', prose);
+    const hit = heads.find((h) => h.id === want || h.textContent.trim().toLowerCase().includes(want));
+    if (hit) hit.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else toast(`本节没有“${anchor}”`);
+  }
 
-  function bindAsk() {
-    const form = $('#askForm');
-    const input = $('#askInput');
-    const btn = $('#askBtn');
-    const out = $('#askResult');
-
-    const submit = async (q) => {
-      q = (q || '').trim();
-      if (!q || state.asking) return;
-      state.asking = true;
-      btn.disabled = true;
-      out.classList.remove('hidden');
-      out.innerHTML = `<div class="ask-q">${esc(q)}</div>
-        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在读当前场景的知识库…</div>`;
-      try {
-        const data = await postJSON(sceneUrl('/ask'), { question: q });
-        renderAnswer(out, q, data);
-        state.queries = [data, ...(state.queries || [])].slice(0, 8);
-        renderAskHistory();
-      } catch (err) {
-        out.innerHTML = `<div class="ask-q">${esc(q)}</div><div class="ask-a" style="color:var(--oxblood)">提问失败：${esc(err.message)}</div>`;
-      } finally {
-        state.asking = false;
-        btn.disabled = false;
+  function highlightQuery(q) {
+    const prose = $('#prose');
+    if (!prose || !q) return;
+    const needle = q.toLowerCase();
+    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let first = null;
+    let count = 0;
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      if (!text || !text.toLowerCase().includes(needle)) continue;
+      const frag = document.createDocumentFragment();
+      let idx = 0;
+      const lower = text.toLowerCase();
+      while (idx < text.length) {
+        const found = lower.indexOf(needle, idx);
+        if (found === -1) { frag.appendChild(document.createTextNode(text.slice(idx))); break; }
+        if (found > idx) frag.appendChild(document.createTextNode(text.slice(idx, found)));
+        const mark = document.createElement('mark');
+        mark.className = 'hit';
+        mark.textContent = text.slice(found, found + needle.length);
+        frag.appendChild(mark);
+        if (!first) first = mark;
+        count++;
+        idx = found + needle.length;
+        if (count > 60) { frag.appendChild(document.createTextNode(text.slice(idx))); break; }
       }
-    };
-
-    $('#askSamples').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-q]');
-      if (!b) return;
-      input.value = b.dataset.q;
-      submit(b.dataset.q);
-    });
-
-    $('#askHistory').addEventListener('click', (e) => {
-      const b = e.target.closest('.hist-item');
-      if (!b) return;
-      input.value = b.dataset.q;
-      input.focus();
-    });
-
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) form.requestSubmit();
-    });
-
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      submit(input.value);
-    });
-
-    out.addEventListener('click', (e) => {
-      const b = e.target.closest('.ac-link');
-      if (b && b.dataset.slug) navigate(b.dataset.slug);
-    });
-  }
-
-  function renderAskHistory() {
-    const box = $('#askHistory');
-    const qs = (state.queries || []).slice(0, 5);
-    box.innerHTML = qs.length
-      ? `<div class="hist-title">最近提问</div>` + qs.map((q) => `<button type="button" class="hist-item" data-q="${esc(q.question)}" title="${esc(q.question)}">${esc(q.question)}</button>`).join('')
-      : '';
-  }
-
-  function renderAnswer(container, question, data) {
-    const citeRe = /\[sources?:\s*([^|\]]+?)(?:\s*\|\s*as-of:\s*([^\]]+?))?\]/gi;
-    let text = esc(data.answer || '');
-    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    text = text.replace(citeRe, (_m, doc, date) =>
-      `<span class="cite">${doc.trim()}${date ? `<span class="cite-date">${date.trim()}</span>` : ''}</span>`);
-    text = text.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
-
-    const u = data.usage || {};
-    const consulted = data.consulted || [];
-    const consultedHtml = consulted.length
-      ? `<div class="ask-consulted"><span class="ac-label">查阅页面</span>${consulted.map((c) =>
-          `<button class="ac-link" type="button" data-slug="${esc(c.slug)}">${esc(pretty(c.slug, c.title))}</button>`).join('')}</div>`
-      : '';
-    const trace = (data.trace || []).map((t) => `<li>${esc(t)}</li>`).join('');
-    container.innerHTML = `
-      <div class="ask-q">${esc(question)}</div>
-      <div class="ask-a"><p>${text}</p></div>
-      ${consultedHtml}
-      <div class="ask-meta">
-        <span>${data.seconds} 秒</span>
-        <span>${data.tool_calls} 次工具调用</span>
-        <span>${u.calls || 0} 次模型调用</span>
-        <span>${fmt((u.input_tokens || 0) + (u.output_tokens || 0))} token</span>
-      </div>
-      ${trace ? `<details class="ask-trace"><summary>查阅记录</summary><ul>${trace}</ul></details>` : ''}
-    `;
+      node.parentNode.replaceChild(frag, node);
+    }
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   /* ------------------------------------------------------------------ ops: docs, job, snapshots */
@@ -565,7 +767,7 @@
           </div>
           <button class="mini-btn doc-del" type="button" data-name="${esc(d.name)}" title="删除这份语料">删除</button>
         </li>`).join('')
-      : '<li class="muted">还没有文档，先在下方的输入框粘贴正文或选择文件。</li>';
+      : '<li class="muted">还没有文档，先在上方粘贴正文或选择文件。</li>';
 
     $('#snapList').innerHTML = state.snapshots.length
       ? state.snapshots.map((s) => `<li class="snap-item">
@@ -581,18 +783,12 @@
     const btn = $('#updateBtn');
     const canUpdate = !running && state.docs.length > 0 && (state.pending > 0 || pages <= 1);
     btn.disabled = !canUpdate;
-    if (pages <= 1) {
-      btn.textContent = '构建 Wiki';
-    } else if (state.pending > 0) {
-      btn.textContent = `更新 Wiki（${state.pending} 篇新文档）`;
-    } else {
-      btn.textContent = '已是最新';
-    }
+    if (pages <= 1) btn.textContent = '构建 Wiki';
+    else if (state.pending > 0) btn.textContent = `更新 Wiki（${state.pending} 篇新文档）`;
+    else btn.textContent = '已是最新';
     $('#rebuildBtn').disabled = running || state.docs.length === 0;
 
-    const empty = pages <= 1;
-    if (empty && state.current === null && $('#sheet .empty-state')) renderEmptyScene();
-    if (empty && $('#buildNowBtn')) {
+    if (!state.activeSession && $('#buildNowBtn')) {
       const b = $('#buildNowBtn');
       b.disabled = running;
       b.textContent = running ? '正在构建…' : '开始构建 Wiki';
@@ -648,6 +844,7 @@
           } else if (job && job.state === 'error' && wasRunning) {
             toast('任务失败：' + (job.error || '未知错误'));
             await refreshScenes();
+            if (!state.activeSession) renderChat();
           }
         }
       } catch (_) { /* transient; next tick retries */ }
@@ -661,8 +858,9 @@
       const data = await postJSON(sceneUrl('/update'), { kind });
       state.job = data.job;
       renderOps();
+      if (!state.activeSession) renderChat();
       startJobPolling();
-      toast('任务已开始，进度见右侧“语料与更新”');
+      toast('任务已开始，进度见“语料与更新”');
     } catch (e) {
       toast(e.message);
     }
@@ -675,14 +873,28 @@
       state.docs = res.docs || [];
       state.pending = res.pending || 0;
       renderOps();
+      if (!state.activeSession) renderChat();
       const pages = state.meta ? state.meta.pages : 0;
-      toast(`已添加 ${res.saved.length} 篇文档，点击“${pages <= 1 ? '构建 Wiki' : '更新 Wiki'}”处理`);
+      toast(`已添加 ${res.saved.length} 篇文档，点击“${pages <= 1 ? '开始构建 Wiki' : '更新 Wiki'}”处理`);
     } catch (e) {
       toast('添加失败：' + e.message);
     }
   }
 
+  function openOpsModal() {
+    $('#opsModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeOpsModal() {
+    $('#opsModal').classList.add('hidden');
+    if ($('#sceneModal').classList.contains('hidden') && !state.mapOpen) document.body.style.overflow = '';
+  }
+
   function bindOps() {
+    $('#opsBtn').addEventListener('click', openOpsModal);
+    $('#opsClose').addEventListener('click', closeOpsModal);
+    $('#opsModal').addEventListener('click', (e) => { if (e.target.id === 'opsModal') closeOpsModal(); });
+
     $('#docAddBtn').addEventListener('click', async () => {
       const nameEl = $('#docName');
       const textEl = $('#docText');
@@ -708,10 +920,7 @@
       files.forEach((f) => fd.append('files', f, f.name));
       toast(`正在转换并导入 ${files.length} 个文件…`, 8000);
       try {
-        const res = await fetch(`/api/scenes/${encodeURIComponent(sid)}/docs/upload`, {
-          method: 'POST',
-          body: fd,
-        });
+        const res = await fetch(`/api/scenes/${encodeURIComponent(sid)}/docs/upload`, { method: 'POST', body: fd });
         let data = {};
         try { data = await res.json(); } catch (_) { /* ignore */ }
         if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
@@ -719,15 +928,13 @@
         state.docs = data.docs || [];
         state.pending = data.pending || 0;
         renderOps();
+        if (!state.activeSession) renderChat();
         const saved = data.saved || [];
         if (saved.length) {
-          toast(`已导入 ${saved.length} 篇：` + saved.slice(0, 2).map((s) => `${s.source} → ${s.name}`).join('；')
-            + (saved.length > 2 ? ' 等' : ''), 6000);
+          toast(`已导入 ${saved.length} 篇：` + saved.slice(0, 2).map((s) => `${s.source} → ${s.name}`).join('；') + (saved.length > 2 ? ' 等' : ''), 6000);
         }
         const errors = data.errors || [];
-        if (errors.length) {
-          alert('以下文件导入失败：\n' + errors.map((x) => `- ${x.source}：${x.error}`).join('\n'));
-        }
+        if (errors.length) alert('以下文件导入失败：\n' + errors.map((x) => `- ${x.source}：${x.error}`).join('\n'));
       } catch (err) {
         toast('上传失败：' + err.message, 6000);
       }
@@ -808,10 +1015,9 @@
     $('#sceneModal').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
   }
-
   function closeSceneModal() {
     $('#sceneModal').classList.add('hidden');
-    if (!state.mapOpen) document.body.style.overflow = '';
+    if (!state.mapOpen && $('#opsModal').classList.contains('hidden')) document.body.style.overflow = '';
   }
 
   function bindSceneModal() {
@@ -822,8 +1028,8 @@
       openSceneModal();
     };
     const close = () => closeSceneModal();
-
     $('#sceneBtn').addEventListener('click', open);
+    $('#manageBtn').addEventListener('click', open);
     $('#sceneClose').addEventListener('click', close);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
 
@@ -833,25 +1039,21 @@
         e.stopPropagation();
         const id = del.dataset.id;
         const scene = state.scenes.find((s) => s.id === id);
-        if (!confirm(`删除场景“${scene ? scene.name : id}”？它的语料、Wiki、快照都会被删除，不可恢复。`)) return;
+        if (!confirm(`删除场景“${scene ? scene.name : id}”？它的语料、Wiki、快照和会话都会被删除，不可恢复。`)) return;
         try {
           await delJSON(`/api/scenes/${encodeURIComponent(id)}`);
           toast('已删除场景');
           await refreshScenes();
           if (id === state.sceneId) {
             close();
-            if (state.scenes.length) {
-              location.hash = sceneHash(state.scenes[0].id, 'page/_index');
-            } else {
-              state.sceneId = null; state.meta = null; state.tree = { sections: {}, total: 0 };
-              renderNoScene();
-            }
+            state.sceneId = null;
+            state.meta = null;
+            if (state.scenes.length) location.hash = sceneHash(state.scenes[0].id);
+            else { setEmptyState(); renderNoScene(); }
           } else {
             renderSceneList();
           }
-        } catch (err) {
-          toast('删除失败：' + err.message);
-        }
+        } catch (err) { toast('删除失败：' + err.message); }
         return;
       }
       const sw = e.target.closest('.sc-switch');
@@ -859,7 +1061,7 @@
       const id = sw ? sw.dataset.id : (card && !card.classList.contains('current') ? card.dataset.id : null);
       if (id && id !== state.sceneId) {
         close();
-        location.hash = sceneHash(id, 'page/_index');
+        location.hash = sceneHash(id);
       }
     });
 
@@ -874,11 +1076,23 @@
         close();
         await refreshScenes();
         toast('已创建场景：' + meta.name);
-        location.hash = sceneHash(meta.id, 'page/_index');
-      } catch (err) {
-        toast('创建失败：' + err.message);
-      }
+        location.hash = sceneHash(meta.id);
+      } catch (err) { toast('创建失败：' + err.message); }
     });
+  }
+
+  function setEmptyState() {
+    state.tree = { sections: {}, total: 0 };
+    state.docs = [];
+    state.pending = 0;
+    state.snapshots = [];
+    state.job = null;
+    state.graph = null;
+    state.current = null;
+    state.docSlug = null;
+    state.activeSession = null;
+    state.sessions = [];
+    state.meta = null;
   }
 
   /* ------------------------------------------------------------------ link atlas */
@@ -886,7 +1100,7 @@
   function hideMapView() {
     $('#mapView').classList.add('hidden');
     state.mapOpen = false;
-    if (!state.mapOpen && $('#sceneModal').classList.contains('hidden')) document.body.style.overflow = '';
+    if ($('#sceneModal').classList.contains('hidden') && $('#opsModal').classList.contains('hidden')) document.body.style.overflow = '';
   }
 
   async function showMapView() {
@@ -896,7 +1110,6 @@
     document.body.style.overflow = 'hidden';
     if (!state.tree || !state.tree.total) {
       hideMapView();
-      renderEmptyScene();
       return;
     }
     try {
@@ -909,21 +1122,23 @@
     drawGraph(state.graph);
   }
 
+  function closeMap() {
+    if (!state.sceneId) return;
+    if (state.docSlug) location.hash = sceneHash(state.sceneId, 'page/' + encodeURI(state.docSlug));
+    else location.hash = sceneHash(state.sceneId);
+  }
+
   function bindMap() {
     $('#mapBtn').addEventListener('click', () => {
       if (!state.sceneId) return;
       location.hash = sceneHash(state.sceneId, 'map');
     });
-    $('#mapClose').addEventListener('click', () => {
-      if (!state.sceneId) return;
-      location.hash = sceneHash(state.sceneId, 'page/' + encodeURI(state.current ? state.current.slug : '_index'));
-    });
+    $('#mapClose').addEventListener('click', closeMap);
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('#sceneModal').classList.contains('hidden')) { closeSceneModal(); return; }
-      if (!$('#mapView').classList.contains('hidden') && state.sceneId) {
-        location.hash = sceneHash(state.sceneId, 'page/' + encodeURI(state.current ? state.current.slug : '_index'));
-      }
+      if (!$('#opsModal').classList.contains('hidden')) { closeOpsModal(); return; }
+      if (!$('#mapView').classList.contains('hidden')) closeMap();
     });
   }
 
@@ -953,7 +1168,7 @@
     const nodeLayer = document.createElementNS(NS, 'g');
     svg.append(edgeLayer, nodeLayer);
 
-    const edgeEls = links.map((l) => {
+    const edgeEls = links.map(() => {
       const line = document.createElementNS(NS, 'line');
       line.setAttribute('class', 'edge');
       edgeLayer.appendChild(line);
@@ -976,7 +1191,7 @@
       g.append(circle, label);
       g.addEventListener('mouseenter', () => { label.style.display = ''; });
       g.addEventListener('mouseleave', () => { if (!labelled) label.style.display = 'none'; });
-      g.addEventListener('click', () => navigate(n.id));
+      g.addEventListener('click', () => { location.hash = sceneHash(state.sceneId, 'page/' + encodeURI(n.id)); });
       const title = document.createElementNS(NS, 'title');
       title.textContent = `${n.label} — ${n.degree} 条链接，${n.chars} 字符`;
       g.appendChild(title);
@@ -1038,24 +1253,19 @@
   /* ------------------------------------------------------------------ boot */
 
   async function boot() {
-    bindSearch();
-    bindAsk();
+    bindSessions();
+    bindChat();
+    bindDocPane();
     bindOps();
     bindSceneModal();
     bindMap();
     window.addEventListener('hashchange', handleRoute);
-    await refreshScenes();
-    if (!state.scenes.length) {
-      await handleRoute();
-      return;
-    }
-    await handleRoute();
 
     const auto = new URLSearchParams(location.search).get('ask');
-    if (auto) {
-      $('#askInput').value = auto;
-      setTimeout(() => $('#askForm').requestSubmit(), 300);
-    }
+    if (auto) state.autoAsk = auto;
+
+    await refreshScenes();
+    await handleRoute();
   }
 
   boot();

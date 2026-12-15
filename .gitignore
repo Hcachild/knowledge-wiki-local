@@ -25,3 +25,4 @@ scenes/*/corpus/*.part*.txt
 
 # auto-id scenes created from the UI are local scratch by default
 scenes/scene-*/
+scenes/*/sessions.json
