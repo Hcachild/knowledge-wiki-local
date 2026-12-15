@@ -1,13 +1,14 @@
 ---
 name: skill
-description: How to read the Squarespace/Permira take-private deal knowledge wiki. Start at _index.md, whose Where to start map leads to the hub entities (squarespace, permira, general-atlantic, escalations) and the deal documents; per-document metrics, relations and open questions live under each document's slug. Read this before using the memory on deal-related due-diligence tasks.
+description: 如何阅读Squarespace/Permira私有化交易知识维基。从_index.md开始，其“从哪里开始”地图引导至核心实体（squarespace、permira、general-atlantic、escalations）及交易文件；各文件下的指标、关系和未决问题记录于对应文档的slug下。在处理交易相关尽职调查任务使用记忆前，请先阅读本文。
 ---
-# How to read this wiki
+# 如何阅读本维基
 
-- Start at [[_index]]: the `## Where to start` map names the one-to-three hub nodes per domain and what each answers, then the per-file catalog lists every node. Every real-world entity has one node under `entities/`; deal documents are their own contract nodes.
-- Each fact line carries `[source: <doc> | as-of: <date>]`. A fact superseded by a later one keeps its dated history beside the current value, so the newest as-of date usually holds.
-- A `CONFLICT:` mark in a node means two recorded statements cannot both be true; both sides are kept with their sources and dates, and the side that the project's people actually decided is called out, so it can be settled later. Do not silently prefer one.
-- Where a future file or fact is only foreshadowed, `[[wikilinks]]` are the edges: a `[[redlink]]` marks a node or document not in the store yet.
-- Every entity mention in a body is a [[wikilink]] to that entity's slug; files use bare slugs, never paths.
-- Facts in a node may record observations or inferences by an extractor agent, not verified decisions; check the source line before relying on an inference.
-- Memory can lag reality. A fact that matters to the task at hand — a price, an ownership count, a legal status — should be re-checked against current filings before it is acted on. `escalations.md` lists the ranked red flags for the due-diligence team; the flagged entities keep `## Red flags` sections citing sources.
+- 从 [[_index]] 开始：`## 从哪里开始` 地图标明了每个领域的一至三个核心节点及其各自解答的问题，随后按文件分类的目录列出所有节点。每个现实世界实体在 `entities/` 下拥有一个节点；交易文件则作为独立的合同节点存在。
+- 每行事实均附有 `[source: <doc> | as-of: <date>]`。被后续事实取代的事实会保留其带日期的历史记录于当前值旁，因此最新的 as-of 日期通常有效。
+- 节点中的 `CONFLICT:` 标记表示两条记录陈述无法同时成立；双方陈述及其来源和日期均被保留，并标注出项目人员实际决定采纳的一方，以便日后解决。请勿默默偏向任一方。
+- 当未来文件或事实仅被预示时，`[[wikilinks]]` 即为边：`[[redlink]]` 标记尚未存储于库中的节点或文档。
+- 正文中每个实体提及均是对该实体slug的 [[wikilink]]；文件使用裸slug，而非路径。
+- 节点中的事实可能记录提取代理的观察或推断，而非已核实的决定；在依赖推断前请检查来源行。
+- 记忆可能滞后于现实。对当前任务重要的事实——如价格、所有权数量、法律状态——在采取行动前应重新核对最新申报文件。`escalations.md` 列出了尽职调查团队的排序红旗；被标记实体保留 `## 红旗` 部分并引用来源。
+---

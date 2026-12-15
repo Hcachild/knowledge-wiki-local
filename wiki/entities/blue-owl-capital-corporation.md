@@ -1,10 +1,10 @@
 ---
 name: blue-owl-capital-corporation
-description: Administrative agent for the post-closing Credit and Guaranty Agreement financing the Permira take-private of Squarespace
+description: 为Permira对Squarespace的私有化收购提供融资的、交割后信贷与担保协议的行事代理人
 aliases: ["Blue Owl Capital Corporation", "Blue Owl"]
 metadata:
   type: company
 ---
-## Deal roles
-- Administrative agent for the new Credit and Guaranty Agreement (the "Credit Agreement") entered into concurrently with the closing of the take-private Merger on October 17, 2024, under which [[spaceship-parent]] is borrower and the Surviving Corporation ([[squarespace]]) is a guarantor [source: 8-k-20241017 | as-of: 2024-10-17]
-- The lenders party to the Credit Agreement and the other guarantors party thereto (not otherwise identified in the 8-K) [source: 8-k-20241017 | as-of: 2024-10-17]
+## 交易角色
+- 新的信贷与担保协议（“信贷协议”）的行事代理人，该协议于2024年10月17日私有化合并交割时同步签订，其中[[spaceship-parent]]为借款人，存续公司（[[squarespace]]）为担保人 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 信贷协议的贷款方及其他担保方（在8-K中未另行指明） [source: 8-k-20241017 | as-of: 2024-10-17]

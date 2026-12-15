@@ -32,6 +32,7 @@ kw_local/
   upstream_prompts/  analyzer / organizer 原始 prompt
   build.py      extract → resolve → analyze → organize
   ask.py        只读查询
+  translate_wiki.py  把建好的 wiki 逐页翻译成中文（校验 wikilink / 出处 / frontmatter）
   server.py     FastAPI 后端
 run_build.py    构建 CLI
 run_ask.py      单次问答 CLI
@@ -49,7 +50,7 @@ python run_ui.py                                  # 默认 http://127.0.0.1:8765
 python -m uvicorn kw_local.server:app --port 8765 # 等价写法
 ```
 
-「尽调档案 / 研究桌」风格的三栏界面：
+「尽调档案 / 研究桌」风格的三栏界面，全中文：
 
 - **左栏**：按 `Front matter / Entities / Metrics / Relations / Open questions` 分组的全部页面
 - **中间**：Markdown 渲染；`[[wikilink]]` 可点击、缺失目标显示为红链；`[source | as-of]` 渲染为出处 chip；`CONFLICT` 高亮
@@ -71,6 +72,9 @@ python run_build.py --only extract
 
 # 命令行查询
 python run_ask.py "What was the per-share cash consideration in the take-private?"
+
+# 把 wiki 翻译成中文（已附带的中文 wiki 即由此脚本产出）
+python -m kw_local.translate_wiki --concurrency 3 --skip-translated
 ```
 
 ### 环境变量

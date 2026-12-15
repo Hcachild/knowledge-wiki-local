@@ -20,9 +20,9 @@
   --violet: #61507d;
   --amber: #b06f14;
 
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
-  --mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", monospace;
-  --sans: "Avenir Next", "Gill Sans", "Gill Sans MT", "Trebuchet MS", sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", monospace;
+  --sans: "Avenir Next", "Gill Sans", "Gill Sans MT", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 22px 44px -28px rgba(46, 32, 12, 0.45);
   --shadow-pop: 0 26px 60px -22px rgba(40, 26, 8, 0.45), 0 2px 6px rgba(40, 26, 8, 0.12);

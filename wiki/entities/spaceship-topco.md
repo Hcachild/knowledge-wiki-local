@@ -1,12 +1,12 @@
 ---
 name: spaceship-topco
-description: "TopCo" — the Permira acquisition entity that indirectly owns 100% of the equity interests of Spaceship Purchaser (Parent), and to which General Atlantic contributed/sold Squarespace shares
+description: "TopCo" —— Permira 的收购实体，间接持有 Spaceship Purchaser（母公司）100% 的股权，General Atlantic 曾向其出资/出售 Squarespace 股份
 aliases: ["TopCo"]
 metadata:
   type: shell_entity
 ---
-## Deal roles
-- TopCo is an entity that indirectly owns 100% of the equity interests of [[spaceship-parent]] (Spaceship Purchaser, Inc.) [source: 4-20241017-2596 | as-of: 2024-10-17]
-- Immediately prior to the Effective Time of the Merger, the General Atlantic reporting persons contributed and transferred to TopCo 8,898,108 shares of [[squarespace]] Class A common stock in exchange for newly issued equity interests of TopCo, pursuant to a tender and support agreement [source: 4-20241017-2596 | as-of: 2024-10-17]
-- General Atlantic (SQRS II), L.P. sold to TopCo, immediately prior to the Effective Time pursuant to the same tender and support agreement, 1,712,965 shares of Class A common stock at $46.50 per share and 4,958,345 shares of Class B common stock (each Class B share convertible into Class A share-for-share) [source: 4-20241017-2596 | as-of: 2024-10-17]
-- The tender and support agreement under which these transfers/sales occurred is referenced but not filed in this batch [source: 4-20241017-2596 | as-of: 2024-10-17]
+## 交易角色
+- TopCo 是一个间接持有 [[spaceship-parent]]（Spaceship Purchaser, Inc.）100% 股权权益的实体 [source: 4-20241017-2596 | as-of: 2024-10-17]
+- 在合并生效时间之前，General Atlantic 报告人根据要约与支持协议，向 TopCo 出资并转让了 8,898,108 股 [[squarespace]] A 类普通股，以换取 TopCo 新发行的股权权益 [source: 4-20241017-2596 | as-of: 2024-10-17]
+- General Atlantic (SQRS II), L.P. 在同一要约与支持协议下，于生效时间之前向 TopCo 出售了 1,712,965 股 A 类普通股（每股 $46.50）及 4,958,345 股 B 类普通股（每股 B 类股份可按 1:1 比例转换为 A 类股份） [source: 4-20241017-2596 | as-of: 2024-10-17]
+- 上述转让/出售所依据的要约与支持协议在本批次中被提及但未提交 [source: 4-20241017-2596 | as-of: 2024-10-17]

@@ -12,8 +12,13 @@
     asking: false,
   };
 
-  const ROOT_LABELS = { _index: 'Index', escalations: 'Red flags', SKILL: 'How to read', _schema: 'Schema' };
-  const SECTION_LABELS = { root: 'Front matter', entities: 'Entities', metrics: 'Metrics', relations: 'Relations', open_questions: 'Open questions' };
+  const ROOT_LABELS = { _index: '索引', escalations: '红旗清单', SKILL: '阅读指南', _schema: '结构说明' };
+  const SECTION_LABELS = { root: '前置页', entities: '实体', metrics: '指标', relations: '关系', open_questions: '开放问题' };
+  const KIND_LABELS = { note: '笔记', entities: '实体', metrics: '指标', relations: '关系', open_questions: '开放问题' };
+  const TYPE_LABELS = {
+    company: '公司', person: '人物', fund: '基金', shell_entity: '壳公司', advisor: '顾问',
+    metric_definition: '指标定义', contract: '合同', event: '事件',
+  };
   const SECTION_COLORS = { root: '#1c1813', entities: '#1f5a55', metrics: '#a2792e', relations: '#61507d', open_questions: '#98291d' };
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +59,7 @@
       renderStats(meta);
       renderRail(tree);
     } catch (err) {
-      $('#sheet').innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>Could not load the archive</h2><p>${esc(err.message)}</p></div>`;
+      $('#sheet').innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>无法加载档案</h2><p>${esc(err.message)}</p></div>`;
     }
     bindSearch();
     bindAsk();
@@ -89,7 +94,7 @@
       }
       const rows = items.map((p) => {
         const title = key === 'root' ? (ROOT_LABELS[p.slug] || p.title) : pretty(p.slug, p.title);
-        const meta = key === 'root' ? p.slug : `${p.type || 'note'} · ${fmt(p.chars)}`;
+        const meta = key === 'root' ? p.slug : `${TYPE_LABELS[p.type] || p.type || '笔记'} · ${fmt(p.chars)}`;
         return `<button class="rail-item" data-slug="${esc(p.slug)}" type="button" title="${esc(p.description || title)}">
           <span class="ri-title">${esc(title)}</span>
           <span class="ri-meta">${esc(meta)}</span>
@@ -141,25 +146,25 @@
     try {
       page = await getJSON('/api/page/' + encodeURI(slug));
     } catch (err) {
-      sheet.innerHTML = `<div class="empty-state"><div class="empty-mark">∅</div><h2>No such leaf</h2><p>${esc(slug)} is not in this wiki.</p></div>`;
+      sheet.innerHTML = `<div class="empty-state"><div class="empty-mark">∅</div><h2>档案里没有这一页</h2><p>${esc(slug)} 不在知识库中。</p></div>`;
       return;
     }
     state.current = page;
 
     const sectionName = SECTION_LABELS[page.section] || page.section;
     const metaChips = [
-      page.type ? `<span class="chip type">${esc(page.type)}</span>` : '',
+      page.type ? `<span class="chip type">${esc(TYPE_LABELS[page.type] || page.type)}</span>` : '',
       ...(page.aliases || []).slice(0, 6).map((a) => `<span class="chip alias">${esc(a)}</span>`),
-      `<span class="chip dim">${page.lines} lines · ${fmt(page.chars)} chars</span>`,
+      `<span class="chip dim">${page.lines} 行 · ${fmt(page.chars)} 字符</span>`,
     ].filter(Boolean).join('');
 
     sheet.innerHTML = `
-      <div class="crumb"><a href="#/page/_index">Index</a><span class="sep">/</span>${esc(sectionName)}<span class="sep">/</span>${esc(slug.split('/').pop())}</div>
-      <h2 class="page-title">${esc(slug === '_index' ? 'Index' : ROOT_LABELS[slug] || pretty(slug, page.title))}</h2>
+      <div class="crumb"><a href="#/page/_index">索引</a><span class="sep">/</span>${esc(sectionName)}<span class="sep">/</span>${esc(slug.split('/').pop())}</div>
+      <h2 class="page-title">${esc(slug === '_index' ? '索引' : ROOT_LABELS[slug] || pretty(slug, page.title))}</h2>
       ${page.description ? `<p class="page-desc">${esc(page.description)}</p>` : ''}
       <div class="page-meta">${metaChips}</div>
       <article class="prose" id="prose">${page.html}</article>
-      <div class="page-foot"><span>${esc(page.slug)}</span><span>${page.backlinks.length} backlinks · ${page.outgoing.length} links</span></div>
+      <div class="page-foot"><span>${esc(page.slug)}</span><span>${page.backlinks.length} 条反向链接 · ${page.outgoing.length} 条出链</span></div>
     `;
     decorateProse();
     renderLinks(page);
@@ -199,18 +204,18 @@
     const heads = $$('h1,h2,h3,h4', prose);
     const hit = heads.find((h) => h.id === want || h.textContent.trim().toLowerCase().includes(want));
     if (hit) hit.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else toast(`No section “${anchor}” on this page`);
+    else toast(`本节没有“${anchor}”`);
   }
 
   function renderLinks(page) {
     const box = $('#backlinks');
     const part = (label, items, empty) => {
       const rows = items.length
-        ? items.map((l) => `<button class="link-item" type="button" data-slug="${esc(l.slug)}"><span>${esc(pretty(l.slug, l.title))}</span><span class="lk-kind">${esc(l.slug.split('/')[0] === l.slug ? 'note' : l.slug.split('/')[0])}</span></button>`).join('')
+        ? items.map((l) => `<button class="link-item" type="button" data-slug="${esc(l.slug)}"><span>${esc(pretty(l.slug, l.title))}</span><span class="lk-kind">${esc(KIND_LABELS[l.slug.split('/')[0]] || '笔记')}</span></button>`).join('')
         : `<span class="muted">${empty}</span>`;
       return `<div class="card-kicker" style="margin-top:4px">${label}</div>${rows}`;
     };
-    box.innerHTML = part('Cited by', page.backlinks, 'Nothing links here yet.') + part('Cites', page.outgoing, 'No outgoing links.');
+    box.innerHTML = part('被以下页面引用', page.backlinks, '还没有页面引用它。') + part('引用以下页面', page.outgoing, '暂无出链。');
   }
 
   function highlightQuery(q) {
@@ -260,22 +265,22 @@
         if (input.value.trim() !== q) return;
         box.classList.remove('hidden');
         if (!data.results.length) {
-          box.innerHTML = `<div class="sr-empty">Nothing in the record matches “${esc(q)}”.</div>`;
+          box.innerHTML = `<div class="sr-empty">记录里没有匹配“${esc(q)}”的内容。</div>`;
           return;
         }
-        const head = `<div class="sr-head">${data.count} line${data.count === 1 ? '' : 's'} across the wiki</div>`;
+        const head = `<div class="sr-head">全库共 ${data.count} 行命中</div>`;
         const rows = data.results.slice(0, 40).map((r) => {
           const title = r.kind === 'title' ? (ROOT_LABELS[r.slug] || pretty(r.slug, r.title)) : r.title;
           const text = r.kind === 'title' ? r.text : r.text.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'), '<mark>$1</mark>');
           return `<button class="sr-item" type="button" data-slug="${esc(r.slug)}" data-q="${esc(q)}">
-            <div class="sr-title"><span>${esc(title)}</span><span class="sr-kind">${r.kind === 'title' ? 'note' : 'line ' + r.line}</span></div>
+            <div class="sr-title"><span>${esc(title)}</span><span class="sr-kind">${r.kind === 'title' ? '笔记' : '第 ' + r.line + ' 行'}</span></div>
             <div class="sr-text">${esc(text).replace(/&lt;mark&gt;/g, '<mark>').replace(/&lt;\/mark&gt;/g, '</mark>')}</div>
           </button>`;
         }).join('');
         box.innerHTML = head + rows;
       } catch (err) {
         box.classList.remove('hidden');
-        box.innerHTML = `<div class="sr-empty">Search failed: ${esc(err.message)}</div>`;
+        box.innerHTML = `<div class="sr-empty">搜索失败：${esc(err.message)}</div>`;
       }
     };
 
@@ -337,7 +342,7 @@
       btn.disabled = true;
       out.classList.remove('hidden');
       out.innerHTML = `<div class="ask-q">${esc(q)}</div>
-        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> Reading the wiki…</div>`;
+        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在读知识库…</div>`;
       try {
         const res = await fetch('/api/ask', {
           method: 'POST',
@@ -348,7 +353,7 @@
         if (!res.ok) throw new Error(data.error || res.statusText);
         renderAnswer(out, q, data);
       } catch (err) {
-        out.innerHTML = `<div class="ask-q">${esc(q)}</div><div class="ask-a" style="color:var(--oxblood)">The query failed: ${esc(err.message)}</div>`;
+        out.innerHTML = `<div class="ask-q">${esc(q)}</div><div class="ask-a" style="color:var(--oxblood)">提问失败：${esc(err.message)}</div>`;
       } finally {
         state.asking = false;
         btn.disabled = false;
@@ -370,12 +375,12 @@
       <div class="ask-q">${esc(question)}</div>
       <div class="ask-a"><p>${text}</p></div>
       <div class="ask-meta">
-        <span>${data.seconds}s</span>
-        <span>${data.tool_calls} tool calls</span>
-        <span>${u.calls || 0} model calls</span>
-        <span>${fmt((u.input_tokens || 0) + (u.output_tokens || 0))} tok</span>
+        <span>${data.seconds} 秒</span>
+        <span>${data.tool_calls} 次工具调用</span>
+        <span>${u.calls || 0} 次模型调用</span>
+        <span>${fmt((u.input_tokens || 0) + (u.output_tokens || 0))} token</span>
       </div>
-      ${trace ? `<details class="ask-trace"><summary>What it consulted</summary><ul>${trace}</ul></details>` : ''}
+      ${trace ? `<details class="ask-trace"><summary>查阅记录</summary><ul>${trace}</ul></details>` : ''}
     `;
   }
 
@@ -388,7 +393,7 @@
       document.body.style.overflow = 'hidden';
       if (!state.graph) {
         try { state.graph = await getJSON('/api/graph'); }
-        catch (err) { toast('Could not load the atlas'); view.classList.add('hidden'); return; }
+        catch (err) { toast('图谱加载失败'); view.classList.add('hidden'); return; }
       }
       drawGraph(state.graph);
     };
@@ -465,7 +470,7 @@
         navigate(n.id);
       });
       const title = document.createElementNS(NS, 'title');
-      title.textContent = `${n.label} — ${n.degree} links, ${n.chars} chars`;
+      title.textContent = `${n.label} — ${n.degree} 条链接，${n.chars} 字符`;
       g.appendChild(title);
       nodeLayer.appendChild(g);
       return g;
@@ -527,7 +532,7 @@
     }
     requestAnimationFrame(tick);
 
-    $('#mapSub').textContent = `${nodes.length} notes · ${links.length} wikilink edges · click a node to open it`;
+    $('#mapSub').textContent = `${nodes.length} 个节点 · ${links.length} 条 wikilink 连线 · 点击节点打开`;
   }
 
   /* ------------------------------------------------------------------ bind backlink delegation */

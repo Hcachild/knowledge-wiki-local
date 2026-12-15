@@ -1,13 +1,13 @@
 ---
 name: courtenay-oconnor
-description: General Counsel and Secretary of Squarespace, Inc.; signs the company's SEC filings
+description: Squarespace, Inc.的总法律顾问兼公司秘书；签署公司的SEC申报文件
 aliases: ["Courtenay O'Connor"]
 metadata:
   type: person
 ---
-## Roles
-- General Counsel and Secretary of [[squarespace]] [source: 8-k_20240507 | as-of: 2024-05-07]
-- Signed the May 7, 2024 and June 21, 2024 Form 8-K current reports in that capacity [source: 8-k_20240507 | as-of: 2024-05-07]
-- Signed the September 9, 2024 Form 8-K (Permira take-private announcement) in that capacity [source: 8-k-20240909-part3 | as-of: 2024-09-09]
-- Signed the August 2, 2024 Form 8-K (Q2 FY2024 results announcement) in that capacity [source: 8-k-20240802 | as-of: 2024-08-02]
-- Signed the October 17, 2024 Form 8-K (closing of the Permira take-private merger, accession 0001140361-24-043631) in that capacity [source: 8-k-20241017 | as-of: 2024-10-17]
+## 职务
+- [[squarespace]]总法律顾问兼公司秘书 [source: 8-k_20240507 | as-of: 2024-05-07]
+- 以此身份签署了2024年5月7日和2024年6月21日的Form 8-K当前报告 [source: 8-k_20240507 | as-of: 2024-05-07]
+- 以此身份签署了2024年9月9日的Form 8-K（Permira私有化公告） [source: 8-k-20240909-part3 | as-of: 2024-09-09]
+- 以此身份签署了2024年8月2日的Form 8-K（2024财年第二季度业绩公告） [source: 8-k-20240802 | as-of: 2024-08-02]
+- 以此身份签署了2024年10月17日的Form 8-K（Permira私有化合并完成， accession 0001140361-24-043631） [source: 8-k-20241017 | as-of: 2024-10-17]

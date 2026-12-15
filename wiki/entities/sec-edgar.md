@@ -1,11 +1,11 @@
 ---
 name: sec-edgar
-description: the SEC's EDGAR electronic filing system and web archive; the venue/platform where the Squarespace deal filings were submitted — a filing system, not a deal counterparty
+description: 美国证券交易委员会的EDGAR电子文件归档系统及网络档案库；Squarespace交易文件提交的场所/平台——一个文件提交系统，而非交易对手方
 aliases: ["SEC EDGAR", "EDGAR", "sec.gov"]
 metadata:
   type: company
 ---
-## Filing platform
-- SEC EDGAR is the U.S. SEC's electronic filing system and public archive; the deal 8-Ks and Form 4s cited in this wiki were submitted through it (via filing agents) and are retrievable at https://www.sec.gov/Archives/edgar/data/... [source: 8-k-20240909-part1 | as-of: 2024-09-09]
-- The 2024-09-09 8-K was filed to SEC EDGAR under accession 0001140361-24-040626, whose 0001140361 prefix identifies the submitting filing agent rather than the registrant [[squarespace]] (registrant CIK 1496963) [source: 8-k-20240909-part1 | as-of: 2024-09-09]
-- Relations referencing "filing to [[sec-edgar]]" are about the submission venue, not a commercial relationship with the SEC as a counterparty [source: relations/8-k-20240909-part1, relations/8-k-20240909-part3 | as-of: 2024-09-09]
+## 文件提交平台
+- SEC EDGAR 是美国证券交易委员会的电子文件提交系统和公共档案库；本维基引用的交易8-K和Form 4文件均通过其（经由文件提交代理）提交，并可在 https://www.sec.gov/Archives/edgar/data/... 检索 [source: 8-k-20240909-part1 | as-of: 2024-09-09]
+- 2024-09-09 的8-K文件在SEC EDGAR上以accession编号0001140361-24-040626提交，其0001140361前缀标识的是提交文件的代理机构，而非注册人 [[squarespace]]（注册人CIK 1496963） [source: 8-k-20240909-part1 | as-of: 2024-09-09]
+- 涉及“提交至[[sec-edgar]]”的关系描述关注的是提交场所，而非与SEC作为交易对手方的商业关系 [source: relations/8-k-20240909-part1, relations/8-k-20240909-part3 | as-of: 2024-09-09]

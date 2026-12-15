@@ -1,16 +1,16 @@
 ---
 name: tock
-description: Tock LLC — wholly owned subsidiary of Squarespace operating an event/hospitality ticketing and reservations platform, sold to American Express
+description: Tock LLC——Squarespace的全资子公司，运营活动/酒店餐饮领域的票务与预订平台，已出售给美国运通
 aliases: ["Tock LLC"]
 metadata:
   type: company
 ---
-## Business
-- Tock LLC is a wholly owned subsidiary of [[squarespace]] [source: 8-k_20240621 | as-of: 2024-06-21]
-- It provides ticketing/reservations services; the 8-K in this batch does not give revenue or other size figures [source: 8-k_20240621 | as-of: 2024-06-21]
+## 业务
+- Tock LLC是[[squarespace]]的全资子公司 [source: 8-k_20240621 | as-of: 2024-06-21]
+- 该公司提供票务/预订服务；本批次中的8-K未提供收入或其他规模数据 [source: 8-k_20240621 | as-of: 2024-06-21]
 
-## Sale to American Express
-- On June 21, 2024, Squarespace and [[american-express-travel-related-services]] entered into a Securities Purchase Agreement under which the Acquirer agreed to acquire all of the issued and outstanding LLC interests of Tock LLC from Squarespace [source: 8-k_20240621 | as-of: 2024-06-21]
-- Purchase price: $400,000,000 in cash, subject to certain customary adjustments set forth in the Purchase Agreement [source: 8-k_20240621 | as-of: 2024-06-21]
-- The disposition of Tock predates the Permira take-private announcement; the deal is disclosed here under Item 7.01 (Regulation FD) as "furnished," not "filed" [source: 8-k_20240621 | as-of: 2024-06-21]
-- Terms and conditions of the Securities Purchase Agreement are referenced via [[redlink: tock-purchase-agreement]] but not filed in this batch [source: 8-k_20240621 | as-of: 2024-06-21]
+## 出售给美国运通
+- 2024年6月21日，Squarespace与[[american-express-travel-related-services]]签订了证券购买协议，根据该协议，收购方同意从Squarespace收购Tock LLC所有已发行及未偿还的LLC权益 [source: 8-k_20240621 | as-of: 2024-06-21]
+- 购买价格：400,000,000美元现金，需根据购买协议中规定的某些惯例调整进行调整 [source: 8-k_20240621 | as-of: 2024-06-21]
+- Tock的处置先于Permira私有化公告；该交易在此根据第7.01项（Regulation FD）披露为“提供”，而非“提交” [source: 8-k_20240621 | as-of: 2024-06-21]
+- 证券购买协议的条款和条件通过[[redlink: tock-purchase-agreement]]引用，但未在本批次中提交 [source: 8-k_20240621 | as-of: 2024-06-21]

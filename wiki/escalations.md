@@ -1,44 +1,44 @@
 ---
 name: escalations
-description: ranked list of red flags the due-diligence team should escalate on the Squarespace/Permira take-private
+description: 尽调团队应就Squarespace/Permira私有化交易上报的红色标记排名列表
 ---
-# Escalations — Squarespace / Permira take-private
+# 升级事项 — Squarespace / Permira 私有化交易
 
-## Digest
-1. Conflicted target director: Anton Levy is a [[squarespace]] director AND an employee of GASC, the [[general-atlantic]] 10%-owner service company, and held his Squarespace securities for GASC's benefit | anton-levy
-2. $400M [[tock]] sale executed during the pendency of the take-private (deal signed 2024-05-13, Tock sold 2024-06-21) | squarespace
-3. 10%-owner [[general-atlantic]] cashed out ~$310M (1,712,965 Class A + 4,958,345 Class B at $46.50) while rolling 8.9M Class A shares into post-deal TopCo equity — distinctive treatment vs public tendering holders | general-atlantic
-4. "TopCo" — actual legal name of the Permira rollover vehicle undisclosed in the Form 4s | spaceship-topco
-5. "GAP III" vs "GAPCO III" naming inconsistency in the General Atlantic Form 4 remarks | general-atlantic
+## 摘要
+1. 存在利益冲突的目标公司董事：Anton Levy 既是 [[squarespace]] 的董事，又是 GASC（[[general-atlantic]] 持股10%的服务公司）的员工，并代 GASC 持有其 Squarespace 证券 | anton-levy
+2. 私有化交易进行期间执行了 $400M 的 [[tock]] 出售（交易于 2024-05-13 签署，Tock 于 2024-06-21 出售）| squarespace
+3. 持股10%的股东 [[general-atlantic]] 套现约 $310M（1,712,965 股 A 类股 + 4,958,345 股 B 类股，每股 $46.50），同时将 890 万股 A 类股转入交易后 TopCo 股权——与公开要约股东的处理方式明显不同 | general-atlantic
+4. “TopCo”——Permira 展期工具的实际法定名称未在 Form 4 中披露 | spaceship-topco
+5. General Atlantic Form 4 备注中“GAP III”与“GAPCO III”命名不一致 | general-atlantic
 
-## Ranked items
+## 排名项目
 
-### 1. Conflicted target director: Anton Levy triple-hatted on both sides of the deal
-- Entity: [[anton-levy]], [[general-atlantic]], [[squarespace]]
-- [[anton-levy]] is a director of [[squarespace]] and simultaneously an employee of General Atlantic Service Company, L.P. (GASC) — the service company of [[general-atlantic]], the 10% owner — and held his Squarespace RSU-settled securities solely for the benefit of GASC, not for himself [source: 4-20241016-2586, 4-20241017-2596 | as-of: 2024-10-17]
-- Why it matters: a board member who sits on the Special Committee-protected target yet is economically aligned to the 10% owner is a direct attack on the independence premise of the take-private fairness recommendation; his incentive ran to [[general-atlantic]]'s interests through the $46.50 tender and merger.
-- Full provenance: Form 4s filed 2024-10-16 (accession 0000950142-24-002586) and 2024-10-17 (accession 0000950142-24-002596).
+### 1. 存在利益冲突的目标公司董事：Anton Levy 在交易双方均身兼三职
+- 实体：[[anton-levy]]、[[general-atlantic]]、[[squarespace]]
+- [[anton-levy]] 是 [[squarespace]] 的董事，同时是 General Atlantic Service Company, L.P. (GASC) 的员工——GASC 是持股10%股东 [[general-atlantic]] 的服务公司——并仅为 GASC 的利益持有其 Squarespace RSU 结算证券，而非为自身利益 [source: 4-20241016-2586, 4-20241017-2596 | as-of: 2024-10-17]
+- 重要性：一位董事会成员既身处受特别委员会保护的目标公司，又在经济利益上与持股10%股东保持一致，这是对私有化公平性建议独立性前提的直接攻击；其利益通过 $46.50 的要约和合并趋向于 [[general-atlantic]] 的利益。
+- 完整来源：Form 4 于 2024-10-16 提交（accession 0000950142-24-002586）及 2024-10-17 提交（accession 0000950142-24-002596）。
 
-### 2. $400M Tock sale executed during the pendency of the take-private
-- Entity: [[squarespace]], [[tock]], [[american-express-travel-related-services]]
-- The Permira A&R Merger Agreement amends/restates an Original Agreement dated May 13, 2024 [source: 8-k-20240909-part2 | as-of: 2024-09-09]; on June 21, 2024 — during the pre-closing period — [[squarespace]] agreed to sell all of [[tock]]'s outstanding LLC interests to [[american-express-travel-related-services]] for $400,000,000 cash [source: 8-k-20240621 | as-of: 2024-06-21]
-- Why it matters: a $400M cash disposition of a wholly owned subsidiary in the ordinary course during the pendency of a signed merger needs explanation — it changes the cash and asset baseline the deal price and debt were negotiated against, and could require buyer consent under ordinary-course covenants.
-- Full provenance: 8-K filed 2024-06-21 (accession 0001496963-24-000057), Item 7.01; date of Original Agreement from 8-K filed 2024-09-09 (accession 0001496963-24-000043).
+### 2. 私有化交易进行期间执行了 $400M 的 Tock 出售
+- 实体：[[squarespace]]、[[tock]]、[[american-express-travel-related-services]]
+- Permira A&R 合并协议修订并重述了一份日期为 2024-05-13 的原协议 [source: 8-k-20240909-part2 | as-of: 2024-09-09]；2024-06-21——在交割前期间——[[squarespace]] 同意将所有 [[tock]] 未偿还 LLC 权益出售给 [[american-express-travel-related-services]]，对价为 $400,000,000 现金 [source: 8-k-20240621 | as-of: 2024-06-21]
+- 重要性：在已签署合并交易进行期间，以常规方式对全资子公司进行 $400M 现金处置需要解释——这会改变交易价格和债务谈判所依据的现金及资产基线，并可能需要在常规契约条款下获得买方同意。
+- 完整来源：8-K 于 2024-06-21 提交（accession 0001496963-24-000057），第 7.01 项；原协议日期来自 2024-09-09 提交的 8-K（accession 0001496963-24-000043）。
 
-### 3. 10%-owner General Atlantic: ~$310M cash-out alongside an 8.9M-share rollover
-- Entity: [[general-atlantic]], [[spaceship-topco]], [[squarespace]]
-- Immediately prior to the Effective Time, [[general-atlantic]] (via GA SQRS II) (a) contributed 8,898,108 Class A shares to [[spaceship-topco]] in exchange for new TopCo equity, (b) sold 1,712,965 Class A and 4,958,345 Class B shares to TopCo at $46.50 cash [source: 4-20241017-2596 | as-of: 2024-10-17]; the cash sale proceeds equal approx. $310M (1,712,965 × $46.50 = $79,652,872.50 plus 4,958,345 × $46.50 = $230,563,042.50), or $310,215,915 — and separately, 25,390 RSU-settled Class A shares were tendered in the Offer at $46.50 on 10/14/2024 [source: 4-20241016-2586 | as-of: 2024-10-16]
-- Why it matters: a 10% owner/director that mixes a cash sale (full market price to TopCo) with a tax-deferred equity rollover in the same transaction receives a distinctive treatment relative to public tendering holders, which begs a fairness question over the $46.50 deal price.
-- Full provenance: Form 4 filed 2024-10-17 (accession 0000950142-24-002596); Form 4 filed 2024-10-16 (accession 0000950142-24-002586).
+### 3. 持股10%股东 General Atlantic：约 $310M 套现同时展期 8.9M 股
+- 实体：[[general-atlantic]]、[[spaceship-topco]]、[[squarespace]]
+- 在生效时间之前，[[general-atlantic]]（通过 GA SQRS II）(a) 将 8,898,108 股 A 类股出资至 [[spaceship-topco]]，以换取新的 TopCo 股权，(b) 以每股 $46.50 现金向 TopCo 出售 1,712,965 股 A 类股和 4,958,345 股 B 类股 [source: 4-20241017-2596 | as-of: 2024-10-17]；现金出售所得约等于 $310M（1,712,965 × $46.50 = $79,652,872.50 加上 4,958,345 × $46.50 = $230,563,042.50），即 $310,215,915——此外，25,390 股 RSU 结算的 A 类股于 2024-10-14 以 $46.50 在要约中投标 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 重要性：持股10%的股东/董事在同一交易中混合现金出售（按市场价格全售给 TopCo）和递延税股权展期，与公开要约股东相比获得明显不同的处理，这引发了关于 $46.50 交易价格公平性的问题。
+- 完整来源：Form 4 于 2024-10-17 提交（accession 0000950142-24-002596）；Form 4 于 2024-10-16 提交（accession 0000950142-24-002586）。
 
-### 4. "TopCo" — the Permira rollover vehicle's actual legal name is undisclosed in the Form 4s
-- Entity: [[spaceship-topco]], [[general-atlantic]]
-- The Form 4s refer only to "TopCo", "an entity that indirectly owns 100% of the equity interests of Parent", receiving the GA rollover, without naming it or its jurisdiction [source: 4-20241017-2596 | as-of: 2024-10-17]
-- Why it matters: undisclosed legal-entity name blocks entity/M&A diligence on who actually owns post-deal Squarespace, and whether [[permira]] or a related party sits at the top.
-- Full provenance: Form 4 filed 2024-10-17 (accession 0000950142-24-002596); see also open_questions/4-20241016-2586.md.
+### 4. “TopCo”——Permira 展期工具的实际法定名称未在 Form 4 中披露
+- 实体：[[spaceship-topco]]、[[general-atlantic]]
+- Form 4 仅提及“TopCo”，“间接拥有 Parent 100% 股权权益的实体”，接收 GA 展期股份，但未披露其名称或注册地 [source: 4-20241017-2596 | as-of: 2024-10-17]
+- 重要性：未披露法定实体名称阻碍了关于交易后 Squarespace 实际所有者以及 [[permira]] 或关联方是否位于顶层的实体/并购尽职调查。
+- 完整来源：Form 4 于 2024-10-17 提交（accession 0000950142-24-002596）；另见 open_questions/4-20241016-2586.md。
 
-### 5. "GAP III" vs "GAPCO III" naming inconsistency in the Form 4 remarks
-- Entity: [[general-atlantic]]
-- The Remarks of Form 4 0000950142-24-002596 list the group as "GA SQRS II, GAP 100, GAP III, GAPCO IV, GAPCO V, GAPCO CDA, GA SPV, GA GenPar and GA LP", using "GAP III" while the formal name of the entity is "GAP Coinvestments III, LLC" ("GAPCO III") [source: 4-20241017-2596 | as-of: 2024-10-17]
-- Why it matters: an inconsistent entity code across a public filing can mask a distinct-but-unidentified legal entity or a scrivener's error in the beneficial-ownership grouping.
-- Full provenance: Form 4 filed 2024-10-17 (accession 0000950142-24-002596), Remarks.
+### 5. Form 4 备注中“GAP III”与“GAPCO III”命名不一致
+- 实体：[[general-atlantic]]
+- Form 4 0000950142-24-002596 的备注将集团列为“GA SQRS II, GAP 100, GAP III, GAPCO IV, GAPCO V, GAPCO CDA, GA SPV, GA GenPar and GA LP”，使用了“GAP III”，而该实体的正式名称为“GAP Coinvestments III, LLC”（“GAPCO III”）[source: 4-20241017-2596 | as-of: 2024-10-17]
+- 重要性：公开文件中不一致的实体代码可能掩盖一个不同但未识别的法律实体，或受益所有权分组中的笔误。
+- 完整来源：Form 4 于 2024-10-17 提交（accession 0000950142-24-002596），备注部分。

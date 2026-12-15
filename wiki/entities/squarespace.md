@@ -1,69 +1,69 @@
 ---
 name: squarespace
-description: Publicly-traded website builder and SaaS company being taken private by Permira via tender offer and merger
+description: 上市网站建设商及SaaS公司，正由Permira通过要约收购和合并进行私有化
 aliases: ["Squarespace, Inc.", "SQSP", "Squarespace", "the Issuer", "the Company"]
 metadata:
   type: company
 ---
-## Current picture
-- Taken private by [[permira]] via cash tender offer + Section 251(h) merger at $46.50/share (Per Share Price); deal signed (A&R Merger Agreement) 2024-09-09 and completed 2024-10-17; Squarespace now a wholly owned subsidiary of [[spaceship-parent]] [source: 8-k-20241017 | as-of: 2024-10-17]
-- Public predecessor: Delaware corp., Class A common stock (SQSP) formerly on NYSE, delisted/form 15-filed at closing; IRS EIN 20-0375811, Commission File No. 001-40393; ex-address 225 Varick St, 12th Fl, NYC 10014 [source: 8-k_20240507 | as-of: 2024-05-07]
-- A&R Merger Agreement with [[spaceship-parent]]/[[spaceship-group-mergerco]] (Buyer Parties) restated an Original Agreement dated 2024-05-13; independent Special Committee recommended, full Board approved the $46.50 take-private [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- Insider rollovers into post-deal [[spaceship-topco]]: founder [[anthony-casalena]] ~33.3%, [[general-atlantic]] ~8.4%, [[accel]] ~9.0%; GA also cashed out ~$310M to TopCo at $46.50 (see its file) [source: 8-k-20240909-part2, 4-20241017-2596]
-- Post-closing debt: [[spaceship-parent]] as borrower entered a $2.65B [[blue-owl-capital-corporation]]-administered credit/guaranty agreement with Squarespace as guarantor [source: 8-k-20241017 | as-of: 2024-10-17]
-- Other sections: Public company identity; Take-private/deal terms; A&R Merger Agreement; Post-closing/Merger completion; Governance; Transactions; Red flags [as-of: 2024-10-17]
+## 当前概况
+- 由[[permira]]通过现金要约收购+第251(h)条合并以每股$46.50（每股价格）私有化；交易于2024-09-09签署（经修订和重述的合并协议）并于2024-10-17完成；Squarespace现为[[spaceship-parent]]的全资子公司 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 上市前身：特拉华州公司，A类普通股（SQSP）曾在纽约证券交易所上市，收盘时退市并提交Form 15；IRS EIN 20-0375811，委员会文件编号001-40393；原地址：纽约市Varick街225号12楼，邮编10014 [source: 8-k_20240507 | as-of: 2024-05-07]
+- 与[[spaceship-parent]]/[[spaceship-group-mergerco]]（买方各方）的经修订和重述的合并协议重述了2024-05-13的原始协议；独立特别委员会推荐，全体董事会批准了$46.50的私有化交易 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 内部人士转入交易后的[[spaceship-topco]]：创始人[[anthony-casalena]]约33.3%，[[general-atlantic]]约8.4%，[[accel]]约9.0%；GA还以$46.50向TopCo套现约$310M（见其文件） [source: 8-k-20240909-part2, 4-20241017-2596]
+- 交割后债务：[[spaceship-parent]]作为借款人签订了一项由[[blue-owl-capital-corporation]]管理的$2.65B信贷/担保协议，Squarespace作为担保人 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 其他部分：上市公司身份；私有化/交易条款；经修订和重述的合并协议；交割后/合并完成；公司治理；交易；红旗事项 [as-of: 2024-10-17]
 
-## Public company identity
-- Incorporated in Delaware, IRS Employer Identification No. 20-0375811, Commission File No. 001-40393 [source: 8-k_20240507 | as-of: 2024-05-07]
-- Principal executive offices: 225 Varick Street, 12th Floor, New York, New York 10014; telephone (646) 580-3456 [source: 8-k_20240507 | as-of: 2024-05-07]
-- Class A Common Stock, $0.0001 par value, listed on the New York Stock Exchange under trading symbol SQSP [source: 8-k_20240507 | as-of: 2024-05-07]
-- Three classes of common stock exist: Class A, Class B and Class C, each $0.0001 par value; collectively the "Shares" [source: 4-20241016-2586 | as-of: 2024-10-16]
-- Each share of Class B common stock is convertible at any time by the holder into Class A common stock on a share-for-share basis [source: 4-20241017-2596 | as-of: 2024-10-17]
+## 上市公司身份
+- 在特拉华州注册成立，IRS雇主识别号20-0375811，委员会文件编号001-40393 [source: 8-k_20240507 | as-of: 2024-05-07]
+- 主要行政办公室：纽约州纽约市Varick街225号12楼，邮编10014；电话(646) 580-3456 [source: 8-k_20240507 | as-of: 2024-05-07]
+- A类普通股，面值$0.0001，在纽约证券交易所上市，交易代码为SQSP [source: 8-k_20240507 | as-of: 2024-05-07]
+- 存在三类普通股：A类、B类和C类，每股面值均为$0.0001；统称为"股份" [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 每股B类普通股可由持有人随时按一股对一股的比例转换为A类普通股 [source: 4-20241017-2596 | as-of: 2024-10-17]
 
-## Take-private / deal terms
-- Permira's acquisition runs through deal entities codenamed [[spaceship-parent]] (Spaceship Purchaser, Inc., "Parent") and [[spaceship-group-mergerco]] (Spaceship Group MergerCo Inc., "Purchaser"/Merger Sub, a wholly owned subsidiary of Parent) [source: 4-20241016-2586 | as-of: 2024-10-16]
-- Purchaser completed a cash tender offer (the "Offer") for all outstanding shares of common stock at $46.50 per share, without interest, subject to any applicable withholding taxes [source: 4-20241016-2586 | as-of: 2024-10-16]
-- The Offer was made pursuant to the Amended and Restated Agreement and Plan of Merger (the "Merger Agreement"), dated as of September 9, 2024, among the Issuer, Parent and Purchaser [source: 4-20241016-2586 | as-of: 2024-10-16]
-- The tender offer expired on October 11, 2024; on October 17, 2024, Merger Sub merged with and into the Issuer (the "Merger") pursuant to the Merger Agreement [source: 4-20241017-2596 | as-of: 2024-10-17]
-- Merger Sub commenced the cash tender offer (the "Offer") on September 16, 2024, seven days after the 8-K filing of September 9, 2024 [source: 8-k-20241017 | as-of: 2024-10-17]
-- The Issuer was the surviving corporation in the Merger and is now a wholly owned subsidiary of Parent; at the Effective Time outstanding RSUs granted to [[anton-levy]] on June 4, 2024 were cancelled and converted into the right to receive a lump sum cash payment [source: 4-20241017-2596 | as-of: 2024-10-17]
-- On June 21, 2024 the Company received Austrian merger control clearance, and the waiting period under the Hart-Scott-Rodino Antitrust Improvements Act of 1976 expired in connection with the Permira transaction (disclosed July 3, 2024 under Item 8.01) [source: 8-k-20240703 | as-of: 2024-07-03]
-- The July 3, 2024 Form 8-K was designated as soliciting material pursuant to Rule 14a-12 under the Exchange Act [source: 8-k-20240703 | as-of: 2024-07-03]
-- RSU cash consideration formula: product of (i) $46.50 per share, without interest, multiplied by (ii) the number of Class A shares subject to such RSUs, prorated based on days between grant date and closing of the Merger [source: 4-20241017-2596 | as-of: 2024-10-17]
+## 私有化/交易条款
+- Permira的收购通过代号为[[spaceship-parent]]（Spaceship Purchaser, Inc.，"母公司"）和[[spaceship-group-mergerco]]（Spaceship Group MergerCo Inc.，"收购方"/合并子公司，母公司的全资子公司）的交易实体进行 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 收购方完成了一项现金要约收购（"要约"），以每股$46.50的价格收购所有已发行普通股，不计利息，须扣除任何适用的预扣税 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 该要约系根据发行方、母公司和收购方于2024年9月9日签订的经修订和重述的合并协议（"合并协议"）作出 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 要约于2024年10月11日到期；2024年10月17日，合并子公司根据合并协议与发行方合并（"合并"） [source: 4-20241017-2596 | as-of: 2024-10-17]
+- 合并子公司于2024年9月16日开始现金要约收购（"要约"），即在2024年9月9日提交8-K后七天 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 发行方是合并中的存续公司，现为母公司的全资子公司；在生效时间，授予[[anton-levy]]的于2024年6月4日发行的未归属RSU被取消并转换为获得一次性现金付款的权利 [source: 4-20241017-2596 | as-of: 2024-10-17]
+- 2024年6月21日，公司获得奥地利合并控制批准，且根据1976年《Hart-Scott-Rodino反垄断改进法》的等待期在Permira交易中届满（于2024年7月3日根据第8.01项披露） [source: 8-k-20240703 | as-of: 2024-07-03]
+- 2024年7月3日的Form 8-K被指定为根据《交易法》第14a-12条规定的征集材料 [source: 8-k-20240703 | as-of: 2024-07-03]
+- RSU现金对价公式：（i）每股$46.50，不计利息，乘以（ii）该等RSU相关的A类股份数量，按授予日至合并交割日之间的天数按比例计算 [source: 4-20241017-2596 | as-of: 2024-10-17]
 
-## A&R Merger Agreement (September 9, 2024)
-- On September 9, 2024 the Company entered into the Amended and Restated Agreement and Plan of Merger (the "A&R Merger Agreement") with [[spaceship-parent]] (Spaceship Purchaser, Inc., "Parent") and [[spaceship-group-mergerco]] (Merger Sub), amending and restating the Original Agreement dated May 13, 2024 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- The A&R provides for a cash tender offer for all outstanding shares at $46.50 per share, no interest, subject to withholding taxes, followed by a merger of Merger Sub into the Company (Company surviving) under Section 251(h) DGCL, no stockholder vote [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- A Special Committee of independent, disinterested directors unanimously recommended approval; the Company Board unanimously authorized, adopted and approved the A&R [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- Outstanding equity awards (Company RSUs, PSUs, Options) are cancelled into cash (Per Share Price for full-value awards, Per Share Price minus exercise price for options); unvested Converted Equity Awards keep their vesting terms [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- Company-to-Parent termination fee $210,493,094.39; Parent-to-Company termination fee $245,575,276.79; Buyer Parties' monetary-damages cap $245,575,276.79; outside date May 12, 2025 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- Company subject to customary no-shop restrictions with a fiduciary out to negotiate superior proposals [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- The Company de-lists from NYSE and de-registers under the Exchange Act after the Effective Time [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- On September 8, 2024 the Company Board resolved to cancel the Special Meeting originally scheduled for September 20, 2024 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- As of the September 9, 2024 8-K, the Company was expected to file a Solicitation/Recommendation Statement on Schedule 14D-9 (the "Recommendation Statement") with the SEC after the Buyer Parties file the Schedule TO, and to jointly file (with affiliates) a transaction statement on Schedule 13E-3; it may file other documents regarding the Transaction [source: 8-k-20240909-part3 | as-of: 2024-09-09]
-- On September 9, 2024 the Company issued a press release announcing the A&R (Exhibit 99.1) [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+## 经修订和重述的合并协议（2024年9月9日）
+- 2024年9月9日，公司与[[spaceship-parent]]（Spaceship Purchaser, Inc.，"母公司"）和[[spaceship-group-mergerco]]（合并子公司）签订了经修订和重述的合并协议（"经修订和重述的合并协议"），修订并重述了2024年5月13日的原始协议 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 经修订和重述的协议规定，先以每股$46.50的价格对所有已发行股份进行现金要约收购，不计利息，须扣除预扣税，随后根据DGCL第251(h)条将合并子公司并入公司（公司存续），无需股东投票 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 由独立、无利害关系的董事组成的特别委员会一致推荐批准；公司董事会一致授权、通过并批准了经修订和重述的协议 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 已发行的股权奖励（公司RSU、PSU、期权）被取消并转换为现金（全额价值奖励按每股价格，期权按每股价格减去行权价）；未归属的转换后股权奖励保留其归属条款 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 公司向母公司支付的终止费为$210,493,094.39；母公司向公司支付的终止费为$245,575,276.79；买方各方的金钱损害赔偿上限为$245,575,276.79；外部日期为2025年5月12日 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 公司受制于惯常的不招揽条款，并保留为协商更优提案而采取的受信例外 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 公司在生效时间后从纽约证券交易所退市并根据《交易法》注销注册 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 2024年9月8日，公司董事会决定取消原定于2024年9月20日举行的特别会议 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 截至2024年9月9日的8-K，公司预计在买方各方提交Schedule TO后向SEC提交Schedule 14D-9上的征集/推荐声明（"推荐声明"），并与关联方共同提交Schedule 13E-3上的交易声明；公司可能会提交与交易相关的其他文件 [source: 8-k-20240909-part3 | as-of: 2024-09-09]
+- 2024年9月9日，公司发布新闻稿宣布经修订和重述的协议（附件99.1） [source: 8-k-20240909-part2 | as-of: 2024-09-09]
 
-## Post-closing / Merger completion (October 17, 2024)
-- On October 17, 2024 Spaceship Group MergerCo merged with and into the Company with the Company surviving as a wholly owned subsidiary of [[spaceship-parent]] (the "Surviving Corporation") via the A&R Merger Agreement [source: 8-k-20241017 | as-of: 2024-10-17]
-- At the Effective Time each outstanding Share (other than Shares accepted in the Offer, Rollover Shares, and appraisal shares) converted into the right to receive $46.50 in cash, no interest, subject to withholding [source: 8-k-20241017 | as-of: 2024-10-17]
-- Vested Options (except Out-of-the-Money) cancelled into cash of (Offer Price minus exercise price) × Shares; unvested Options into Converted Option Awards retaining vesting terms; Out-of-the-Money Options cancelled for no consideration [source: 8-k-20241017 | as-of: 2024-10-17]
-- Vested / non-employee RSUs and PSUs converted into lump-sum cash of Offer Price × Shares; unvested ones into Converted Full Value Awards retaining vesting; Forfeited Squarespace PSUs cancelled for no consideration [source: 8-k-20241017 | as-of: 2024-10-17]
-- The Company notified the NYSE to suspend trading and delist the Class A Common Stock (via Form 25) and intends to file Form 15 to deregister under Section 12(g), suspending Sections 13(a) and 15(d) reporting obligations [source: 8-k-20241017 | as-of: 2024-10-17]
-- The Company's certificate of incorporation and bylaws were amended and restated at the Effective Time (Exhibits 3.1 and 3.2) [source: 8-k-20241017 | as-of: 2024-10-17]
+## 交割后/合并完成（2024年10月17日）
+- 2024年10月17日，Spaceship Group MergerCo根据经修订和重述的合并协议与公司合并，公司作为[[spaceship-parent]]的全资子公司存续（"存续公司"） [source: 8-k-20241017 | as-of: 2024-10-17]
+- 在生效时间，每股已发行股份（要约中已接受的股份、转滚股份和评估股份除外）转换为收取$46.50现金的权利，不计利息，须扣除预扣税 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 已归属期权（虚值期权除外）被取消并转换为（要约价格减去行权价）×股份数的现金；未归属期权转换为保留归属条款的转换后期权奖励；虚值期权被取消且无任何对价 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 已归属/非员工的RSU和PSU转换为要约价格×股份数的一次性现金；未归属的转换为保留归属条款的转换后全额价值奖励；被没收的Squarespace PSU被取消且无任何对价 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 公司通知纽约证券交易所暂停交易并将A类普通股退市（通过Form 25），并计划提交Form 15以根据第12(g)条注销注册，暂停第13(a)和15(d)条的报告义务 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 公司的公司注册证书和章程在生效时间进行了修订和重述（附件3.1和3.2） [source: 8-k-20241017 | as-of: 2024-10-17]
 
-## Governance
-- [[courtenay-oconnor]] is General Counsel and Secretary of Squarespace; signs SEC filings in that capacity [source: 8-k_20240507 | as-of: 2024-05-07]
-- [[nathan-gooden]] is Chief Financial Officer and Treasurer of Squarespace; signed the July 3, 2024 Form 8-K in that capacity [source: 8-k-20240703 | as-of: 2024-07-03]
-- [[anton-levy]], a director of the Issuer, is also an employee of General Atlantic Service Company, L.P. (GASC) [source: 4-20241016-2586 | as-of: 2024-10-16]
-- At the Effective Time all seven directors resigned: [[anthony-casalena]], [[andrew-braccia]], [[michael-fleisher]], [[jonathan-klein]], [[liza-landsman]], [[anton-levy]] and [[neela-montgomery]] [source: 8-k-20241017 | as-of: 2024-10-17]
-- Concurrently with closing, the Surviving Corporation as guarantor entered into a new Credit and Guaranty Agreement with [[blue-owl-capital-corporation]] as administrative agent, under which [[spaceship-parent]] is borrower [source: 8-k-20241017 | as-of: 2024-10-17]
+## 公司治理
+- [[courtenay-oconnor]]是Squarespace的总法律顾问兼秘书；以此身份签署SEC文件 [source: 8-k_20240507 | as-of: 2024-05-07]
+- [[nathan-gooden]]是Squarespace的首席财务官兼财务主管；以此身份签署了2024年7月3日的Form 8-K [source: 8-k-20240703 | as-of: 2024-07-03]
+- [[anton-levy]]是发行方的董事，同时也是General Atlantic Service Company, L.P.（GASC）的员工 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 在生效时间，所有七名董事辞职：[[anthony-casalena]]、[[andrew-braccia]]、[[michael-fleisher]]、[[jonathan-klein]]、[[liza-landsman]]、[[anton-levy]]和[[neela-montgomery]] [source: 8-k-20241017 | as-of: 2024-10-17]
+- 与交割同时，存续公司作为担保人与[[blue-owl-capital-corporation]]（作为行政代理人）签订了新的信贷和担保协议，[[spaceship-parent]]为借款人 [source: 8-k-20241017 | as-of: 2024-10-17]
 
-## Transactions
-- On May 7, 2024, the Company issued a press release announcing financial results for the fiscal quarter ended March 31, 2024 (Exhibit 99.1 to Form 8-K); furnished (not filed) under Item 2.02 [source: 8-k_20240507 | as-of: 2024-05-07]
-- On August 2, 2024, the Company issued a press release announcing financial results for the fiscal quarter ended June 30, 2024 (Exhibit 99.1 to Form 8-K); furnished (not filed) under Item 2.02, and the disclosure is expressly not incorporated by reference into any other filing [source: 8-k-20240802 | as-of: 2024-08-02]
-- On June 21, 2024, the Company and [[american-express-travel-related-services]] entered into a Securities Purchase Agreement under which the Acquirer agreed to acquire all outstanding LLC interests of [[tock]] for $400,000,000 in cash, subject to customary adjustments (see [[8-k-20240621]]) [source: 8-k_20240621 | as-of: 2024-06-21]
-- On October 17, 2024, in connection with the Merger, all outstanding indebtedness under the Company's Amended and Restated Credit Agreement dated December 11, 2020 with [[jpmorgan-chase-bank]] (administrative agent and collateral agent) was repaid in full, all commitments terminated and outstanding letters of credit cash collateralized; guarantees and liens securing it were discharged and released [source: 8-k-20241017 | as-of: 2024-10-17]
+## 交易
+- 2024年5月7日，公司发布新闻稿宣布截至2024年3月31日的财政季度财务业绩（Form 8-K附件99.1）；根据第2.02项提供（非提交） [source: 8-k_20240507 | as-of: 2024-05-07]
+- 2024年8月2日，公司发布新闻稿宣布截至2024年6月30日的财政季度财务业绩（Form 8-K附件99.1）；根据第2.02项提供（非提交），且该披露明确不被引用并入任何其他文件 [source: 8-k-20240802 | as-of: 2024-08-02]
+- 2024年6月21日，公司与[[american-express-travel-related-services]]签订了证券购买协议，收购方同意以$400,000,000现金收购[[tock]]的所有已发行LLC权益，须经惯常调整（见[[8-k-20240621]]） [source: 8-k_20240621 | as-of: 2024-06-21]
+- 2024年10月17日，与合并相关，公司于2020年12月11日与[[jpmorgan-chase-bank]]（行政代理人和抵押代理人）签订的经修订和重述的信贷协议项下的所有未偿债务已全额偿还，所有承诺已终止，未偿还信用证已以现金抵押；担保该债务的保证和留置权已解除和释放 [source: 8-k-20241017 | as-of: 2024-10-17]
 
-## Red flags
-- On June 21, 2024 [[squarespace]] agreed to sell all outstanding interests of [[tock]] to [[american-express-travel-related-services]] for $400M cash during the pendency of the take-private (Original Merger Agreement dated 2024-05-13) — a large non-ordinary-course disposition that may bear on the $46.50 deal price and the pre-deal cash baseline (see [[escalations]] #2) [source: 8-k-20240621, 8-k-20240909-part2 | as-of: 2024-09-09]
-- A target director ([[anton-levy]]) was also an employee of the 10%-owner [[general-atlantic]]'s service company and held his Squarespace shares for that owner's benefit — the Special Committee's independence premise for recommending the take-private warrants scrutiny (see [[escalations]] #1) [source: 4-20241016-2586 | as-of: 2024-10-16]
+## 红旗事项
+- 2024年6月21日，[[squarespace]]在私有化交易进行期间（原始合并协议日期为2024-05-13）同意将[[tock]]的所有已发行权益以$400M现金出售给[[american-express-travel-related-services]]——这是一项重大的非正常经营过程中的处置，可能影响$46.50的交易价格和交易前现金基准（见[[escalations]] #2） [source: 8-k-20240621, 8-k-20240909-part2 | as-of: 2024-09-09]
+- 目标公司的一名董事（[[anton-levy]]）同时也是10%股东[[general-atlantic]]服务公司的员工，并代表该股东持有其Squarespace股份——特别委员会推荐私有化所依据的独立性前提值得审查（见[[escalations]] #1） [source: 4-20241016-2586 | as-of: 2024-10-16]

@@ -1,19 +1,19 @@
 ---
 name: spaceship-group-mergerco
-description: Spaceship Group MergerCo Inc. — "Purchaser"/"Merger Sub", the wholly owned subsidiary of Spaceship Purchaser that ran the tender offer and merged into Squarespace
+description: Spaceship Group MergerCo Inc. ——“买方”/“合并子公司”，即Spaceship Purchaser的全资子公司，负责执行要约收购并并入Squarespace
 aliases: ["Spaceship Group MergerCo Inc.", "Purchaser", "Merger Sub"]
 metadata:
   type: shell_entity
 ---
-## Deal roles
-- A Delaware corporation; wholly owned subsidiary of [[spaceship-parent]] (Spaceship Purchaser, Inc.) [source: 4-20241016-2586 | as-of: 2024-10-16]
-- Completed a cash tender offer for all outstanding shares of [[squarespace]] common stock at $46.50 per share pursuant to the Merger Agreement, effective upon the Amended and Restated Agreement and Plan of Merger dated September 9, 2024 [source: 4-20241016-2586 | as-of: 2024-10-16]
-- On October 17, 2024, following expiry of the tender offer on October 11, 2024, Merger Sub merged with and into [[squarespace]], which was the surviving corporation and became a wholly owned subsidiary of Parent [source: 4-20241017-2596 | as-of: 2024-10-17]
-- The Merger was effected under Section 251(h) of the Delaware General Corporation Law, without a stockholder vote, on the Closing Date October 17, 2024; [[squarespace]] survived as the Surviving Corporation, a wholly owned subsidiary of [[spaceship-parent]] [source: 8-k-20241017 | as-of: 2024-10-17]
-- The Offer expired at one minute after 11:59 p.m. NYC time on October 11, 2024, with 46,971,451 Class A shares validly tendered and not withdrawn, satisfying the Minimum Condition; Parent irrevocably accepted all such Shares for payment [source: 8-k-20241017 | as-of: 2024-10-17]
+## 交易角色
+- 一家特拉华州公司；[[spaceship-parent]]（Spaceship Purchaser, Inc.）的全资子公司 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 根据合并协议，以每股46.50美元的价格完成对[[squarespace]]所有已发行普通股的现金要约收购，该收购于2024年9月9日修订并重述的合并协议及计划生效后完成 [source: 4-20241016-2586 | as-of: 2024-10-16]
+- 2024年10月17日，在要约收购于2024年10月11日到期后，合并子公司与[[squarespace]]合并，后者作为存续公司成为母公司的全资子公司 [source: 4-20241017-2596 | as-of: 2024-10-17]
+- 合并根据特拉华州通用公司法第251(h)条在无需股东投票的情况下于交割日2024年10月17日完成；[[squarespace]]作为存续公司存续，成为[[spaceship-parent]]的全资子公司 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 要约于纽约时间2024年10月11日晚上11:59后一分钟到期，共有46,971,451股A类股被有效提交且未撤回，满足最低条件；母公司不可撤销地接受所有该等股份并支付对价 [source: 8-k-20241017 | as-of: 2024-10-17]
 
-## Under the A&R Merger Agreement (September 9, 2024)
-- Merger Sub is the vehicle making the Offer (the tender offer) for all outstanding Company Common Stock at the Per Share Price $46.50, and its obligation to accept and pay for tendered shares is subject to the Minimum Condition and other conditions set forth in the A&R Merger Agreement [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- Merger Sub commenced the Offer on September 16, 2024 (seven days after the A&R Merger Agreement and 8-K filing of September 9, 2024), purchasing at $46.50 per Share on the terms of the Offer to Purchase dated September 16, 2024 [source: 8-k-20241017 | as-of: 2024-10-17]
-- Merger Sub is subject to Buyer Parties' monetary-damages cap of $245,575,276.79 plus reasonable costs, expenses and interest for breaches of the A&R [source: 8-k-20240909-part2 | as-of: 2024-09-09]
-- Together with Parent, Merger Sub (the "Buyer Parties") may specifically enforce the obligations under the A&R Merger Agreement, including the obligation to consummate the Merger [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+## 根据修订并重述的合并协议（2024年9月9日）
+- 合并子公司是以每股价格46.50美元发起要约（即要约收购）以收购所有已发行公司普通股的载体，其接受并支付已提交股份的义务受限于最低条件以及修订并重述的合并协议中规定的其他条件 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 合并子公司于2024年9月16日发起要约（即在修订并重述的合并协议及2024年9月9日8-K文件提交后七天），按照2024年9月16日发布的《收购要约》条款以每股46.50美元的价格进行购买 [source: 8-k-20241017 | as-of: 2024-10-17]
+- 合并子公司须遵守买方各方2.45亿美元（即$245,575,276.79）加上合理成本、费用和利息的金钱损害赔偿责任上限，以应对违反修订并重述协议的行为 [source: 8-k-20240909-part2 | as-of: 2024-09-09]
+- 与母公司一起，合并子公司（“买方各方”）可具体执行修订并重述的合并协议项下的义务，包括完成合并的义务 [source: 8-k-20240909-part2 | as-of: 2024-09-09]

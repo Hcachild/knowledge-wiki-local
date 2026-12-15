@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deal Archive — Squarespace × Permira</title>
+  <title>尽调档案 — Squarespace × Permira</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -11,9 +11,9 @@
 
   <header class="masthead">
     <div class="mast-left">
-      <div class="eyebrow">Deal Archive <span class="dot">·</span> № 001 <span class="dot">·</span> Diligence Desk</div>
+      <div class="eyebrow">尽调档案 <span class="dot">·</span> 编号 001 <span class="dot">·</span> 研究桌</div>
       <h1 class="wordmark">Squarespace <span class="amp">×</span> Permira</h1>
-      <div class="tagline">A take-private knowledge wiki, built from the SEC record</div>
+      <div class="tagline">从 SEC 公开文件构建的私有化知识库</div>
     </div>
 
     <div class="mast-right">
@@ -22,82 +22,82 @@
           <circle cx="10.5" cy="10.5" r="6.5"></circle>
           <path d="M15.5 15.5 21 21"></path>
         </svg>
-        <input id="search" type="search" placeholder="Search the record — names, figures, clauses…" autocomplete="off" spellcheck="false">
+        <input id="search" type="search" placeholder="搜索记录 — 名称、数字、条款…" autocomplete="off" spellcheck="false">
         <kbd class="search-kbd">/</kbd>
         <div id="searchResults" class="search-results hidden"></div>
       </div>
 
-      <button id="mapBtn" class="map-btn" type="button" title="Open the link atlas">
+      <button id="mapBtn" class="map-btn" type="button" title="打开链接图谱">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="6" cy="12" r="2.2"></circle>
           <circle cx="17" cy="6" r="2.2"></circle>
           <circle cx="18" cy="17" r="2.2"></circle>
           <path d="M8 11l7-4M8.4 13.2l7.6 2.8M17.4 8.2l.4 6.6"></path>
         </svg>
-        Atlas
+        图谱
       </button>
     </div>
 
     <div class="stats" id="stats">
-      <div class="stat"><span class="stat-num" id="statPages">—</span><span class="stat-label">notes</span></div>
-      <div class="stat"><span class="stat-num" id="statChars">—</span><span class="stat-label">chars</span></div>
-      <div class="stat"><span class="stat-num" id="statModel">—</span><span class="stat-label">model</span></div>
+      <div class="stat"><span class="stat-num" id="statPages">—</span><span class="stat-label">页面</span></div>
+      <div class="stat"><span class="stat-num" id="statChars">—</span><span class="stat-label">字符</span></div>
+      <div class="stat"><span class="stat-num" id="statModel">—</span><span class="stat-label">模型</span></div>
     </div>
   </header>
 
   <main class="desk">
-    <nav class="rail" id="rail" aria-label="Wiki index"></nav>
+    <nav class="rail" id="rail" aria-label="知识库目录"></nav>
 
     <section class="sheet" id="sheet" aria-live="polite">
       <div class="empty-state">
         <div class="empty-mark">§</div>
-        <h2>Open a leaf of the record</h2>
-        <p>Pick an entity, a metric sheet, or the red-flag list on the left. Everything here was written by the wiki build and carries its own provenance.</p>
+        <h2>打开档案中的一页</h2>
+        <p>在左侧选一个实体、指标页或红旗清单。这里的内容都由 wiki 构建流程写入，每条事实都带出处。</p>
       </div>
     </section>
 
     <aside class="aside">
       <section class="ask-card">
-        <div class="card-kicker">Query the record</div>
-        <h3>Ask the wiki</h3>
+        <div class="card-kicker">查询记录</div>
+        <h3>问问知识库</h3>
         <form id="askForm">
-          <textarea id="askInput" rows="3" placeholder="e.g. What did General Atlantic cash out, and what did it roll over?" spellcheck="false"></textarea>
+          <textarea id="askInput" rows="3" placeholder="例如：General Atlantic 套现了多少，又滚存了多少？" spellcheck="false"></textarea>
           <div class="ask-row">
-            <span class="ask-hint">Read-only · cites sources · refuses when absent</span>
-            <button id="askBtn" type="submit">Ask <span class="arrow">→</span></button>
+            <span class="ask-hint">只读 · 标出处 · 没有就明说没有</span>
+            <button id="askBtn" type="submit">提问 <span class="arrow">→</span></button>
           </div>
         </form>
         <div class="ask-samples" id="askSamples">
-          <button type="button" data-q="What was the per-share cash consideration in the Permira take-private, and when did it take effect?">Per-share consideration?</button>
-          <button type="button" data-q="What did Squarespace agree to sell Tock LLC for, and to whom?">The Tock sale</button>
-          <button type="button" data-q="What was Squarespace FY2023 adjusted EBITDA?">An absent figure</button>
+          <button type="button" data-q="Permira 私有化交易的每股现金对价是多少，何时生效？">每股对价与生效日</button>
+          <button type="button" data-q="Squarespace 同意把 Tock LLC 卖给谁，卖了多少钱？">Tock 出售案</button>
+          <button type="button" data-q="Squarespace 2023 财年调整后 EBITDA 是多少？">一个语料里没有的数字</button>
         </div>
         <div id="askResult" class="ask-result hidden"></div>
       </section>
 
       <section class="links-card" id="linksCard">
-        <div class="card-kicker">Connections</div>
-        <h3>Backlinks</h3>
-        <div id="backlinks" class="link-list"><span class="muted">Open a page to see what cites it.</span></div>
+        <div class="card-kicker">关联</div>
+        <h3>引用关系</h3>
+        <div id="backlinks" class="link-list"><span class="muted">打开一页可查看它的引用关系。</span></div>
       </section>
     </aside>
   </main>
 
-  <div id="mapView" class="map-view hidden" role="dialog" aria-label="Link atlas">
+  <div id="mapView" class="map-view hidden" role="dialog" aria-label="链接图谱">
     <div class="map-head">
       <div>
-        <div class="card-kicker">The record as a graph</div>
-        <h2 class="map-title">Link Atlas</h2>
-        <p class="map-sub" id="mapSub">Every node is a note; every thread is a [[wikilink]]. Click a node to open it.</p>
+        <div class="card-kicker">记录即图谱</div>
+        <h2 class="map-title">链接图谱</h2>
+        <p class="map-sub" id="mapSub">每个节点是一页笔记，每条连线是一个 [[wikilink]]。点击节点打开。</p>
       </div>
-      <button id="mapClose" class="map-close" type="button">Close ✕</button>
+      <button id="mapClose" class="map-close" type="button">关闭 ✕</button>
     </div>
     <div class="map-legend">
-      <span class="lg"><i class="sw entity"></i>entities</span>
-      <span class="lg"><i class="sw metric"></i>metrics</span>
-      <span class="lg"><i class="sw relation"></i>relations</span>
-      <span class="lg"><i class="sw question"></i>open questions</span>
-      <span class="lg"><i class="sw root"></i>root</span>
+      <span class="lg"><i class="sw entity"></i>实体</span>
+      <span class="lg"><i class="sw metric"></i>指标</span>
+      <span class="lg"><i class="sw relation"></i>关系</span>
+      <span class="lg"><i class="sw question"></i>开放问题</span>
+      <span class="lg"><i class="sw root"></i>前置页</span>
     </div>
     <svg id="mapSvg" class="map-svg"></svg>
   </div>
