@@ -34,6 +34,8 @@
     streamAbort: null,
     jobTimer: null,
     mapOpen: false,
+    mode: null,
+    initialMode: null,
   };
 
   /* ------------------------------------------------------------------ helpers */
@@ -161,6 +163,7 @@
     state.asking = false;
     const askBtnEl = $('#askBtn');
     if (askBtnEl) { askBtnEl.disabled = false; askBtnEl.textContent = '发送 →'; }
+    const sameScene = state.sceneId === sid;
     try {
       const [meta, tree, docsData, snaps, jobData, sessionsData] = await Promise.all([
         getJSON(`/api/scenes/${encodeURIComponent(sid)}`),
@@ -201,6 +204,11 @@
       renderChat();
 
       if (state.job && state.job.state === 'running') startJobPolling(); else stopJobPolling();
+
+      if (!sameScene) state.mode = null;
+      if (state.initialMode) { setMode(state.initialMode); state.initialMode = null; }
+      else if (state.job && state.job.state === 'running') setMode('update');
+      else setMode(state.mode || 'chat');
 
       if (state.autoAsk) {
         const q = state.autoAsk;
@@ -265,6 +273,7 @@
 
   function bindSessions() {
     $('#newSessionBtn').addEventListener('click', () => {
+      setMode('chat');
       state.activeSession = null;
       if (state.sceneId) localStorage.removeItem('kw:session:' + state.sceneId);
       renderSessions();
@@ -298,6 +307,7 @@
       const data = await getJSON(sceneUrl('/sessions/' + encodeURIComponent(id)));
       state.activeSession = data.session;
       localStorage.setItem('kw:session:' + state.sceneId, id);
+      if (state.mode === 'update') setMode('chat');
       renderSessions();
       renderChat();
     } catch (err) { toast('会话加载失败：' + err.message); }
@@ -434,10 +444,38 @@
       </div>`;
   }
 
+  function refreshChatHeader() {
+    $('#chatKicker').textContent = 'Vibe Research · 对话式检索';
+    const sess = state.activeSession;
+    $('#chatTitle').textContent = sess ? (sess.title || '会话') : '新会话';
+    $('#chatSub').textContent = '只读分析员 · 引用出处 · 没有就明说没有';
+  }
+
+  function setMode(mode) {
+    state.mode = mode === 'update' ? 'update' : 'chat';
+    const isUpdate = state.mode === 'update';
+    $('#chatScroll').classList.toggle('hidden', isUpdate);
+    $('#updatePane').classList.toggle('hidden', !isUpdate);
+    $('#composerWrap').classList.toggle('hidden', isUpdate);
+    $('#modeChat').classList.toggle('active', !isUpdate);
+    $('#modeUpdate').classList.toggle('active', isUpdate);
+    $('#modeChat').setAttribute('aria-selected', String(!isUpdate));
+    $('#modeUpdate').setAttribute('aria-selected', String(isUpdate));
+    $('#opsBtn').classList.toggle('active', isUpdate);
+    if (isUpdate) {
+      $('#chatKicker').textContent = 'Knowledge Ingest · 文档入库';
+      $('#chatTitle').textContent = '解析与更新 Wiki';
+      $('#chatSub').textContent = '上传或粘贴文档 · 解析后合并进当前 Wiki';
+      renderOps();
+    } else {
+      refreshChatHeader();
+    }
+  }
+
   function renderChat() {
     const box = $('#chatScroll');
     const sess = state.activeSession;
-    $('#chatTitle').textContent = sess ? (sess.title || '会话') : '新会话';
+    if (state.mode !== 'update') refreshChatHeader();
     if (!sess || !sess.messages || !sess.messages.length) {
       box.innerHTML = welcomeHtml();
       return;
@@ -580,10 +618,9 @@
     $('#chatScroll').addEventListener('click', (e) => {
       if (e.target.closest('#buildNowBtn')) {
         startJob('build');
-        openOpsModal();
         return;
       }
-      if (e.target.closest('#openOpsBtn2')) { openOpsModal(); return; }
+      if (e.target.closest('#openOpsBtn2')) { setMode('update'); return; }
       const sample = e.target.closest('.sample-q');
       if (sample) {
         input.value = sample.dataset.q;
@@ -926,10 +963,11 @@
     try {
       const data = await postJSON(sceneUrl('/update'), { kind });
       state.job = data.job;
+      setMode('update');
       renderOps();
       if (!state.activeSession) renderChat();
       startJobPolling();
-      toast('任务已开始，进度见“语料与更新”');
+      toast('任务已开始，进度见本面板');
     } catch (e) {
       toast(e.message);
     }
@@ -950,39 +988,18 @@
     }
   }
 
-  function openOpsModal() {
-    $('#opsModal').classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-  }
-  function closeOpsModal() {
-    $('#opsModal').classList.add('hidden');
-    if ($('#sceneModal').classList.contains('hidden') && !state.mapOpen) document.body.style.overflow = '';
+  function bindModes() {
+    $('#modeChat').addEventListener('click', () => {
+      setMode('chat');
+      renderChat();
+    });
+    $('#modeUpdate').addEventListener('click', () => setMode('update'));
+    $('#opsBtn').addEventListener('click', () => setMode('update'));
   }
 
   function bindOps() {
-    $('#opsBtn').addEventListener('click', openOpsModal);
-    $('#opsClose').addEventListener('click', closeOpsModal);
-    $('#opsModal').addEventListener('click', (e) => { if (e.target.id === 'opsModal') closeOpsModal(); });
-
-    $('#docAddBtn').addEventListener('click', async () => {
-      const nameEl = $('#docName');
-      const textEl = $('#docText');
-      const content = textEl.value.trim();
-      if (!content) { toast('请先粘贴文档正文'); textEl.focus(); return; }
-      let name = nameEl.value.trim();
-      if (!name) {
-        const d = new Date();
-        const p = (x) => String(x).padStart(2, '0');
-        name = `note-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
-      }
-      await addDocs([{ name, content }]);
-      nameEl.value = '';
-      textEl.value = '';
-    });
-
-    $('#docFile').addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
-      e.target.value = '';
+    async function uploadFiles(files) {
+      files = Array.from(files || []);
       if (!files.length) return;
       const sid = state.sceneId;
       const fd = new FormData();
@@ -1007,6 +1024,38 @@
       } catch (err) {
         toast('上传失败：' + err.message, 6000);
       }
+    }
+
+    $('#docAddBtn').addEventListener('click', async () => {
+      const nameEl = $('#docName');
+      const textEl = $('#docText');
+      const content = textEl.value.trim();
+      if (!content) { toast('请先粘贴文档正文'); textEl.focus(); return; }
+      let name = nameEl.value.trim();
+      if (!name) {
+        const d = new Date();
+        const p = (x) => String(x).padStart(2, '0');
+        name = `note-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+      }
+      await addDocs([{ name, content }]);
+      nameEl.value = '';
+      textEl.value = '';
+    });
+
+    $('#docFile').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      await uploadFiles(files);
+    });
+
+    const dz = $('#dropZone');
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      const files = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : null;
+      if (files && files.length) uploadFiles(files);
     });
 
     $('#docList').addEventListener('click', async (e) => {
@@ -1086,7 +1135,7 @@
   }
   function closeSceneModal() {
     $('#sceneModal').classList.add('hidden');
-    if (!state.mapOpen && $('#opsModal').classList.contains('hidden')) document.body.style.overflow = '';
+    if (!state.mapOpen) document.body.style.overflow = '';
   }
 
   function bindSceneModal() {
@@ -1169,7 +1218,7 @@
   function hideMapView() {
     $('#mapView').classList.add('hidden');
     state.mapOpen = false;
-    if ($('#sceneModal').classList.contains('hidden') && $('#opsModal').classList.contains('hidden')) document.body.style.overflow = '';
+    if ($('#sceneModal').classList.contains('hidden')) document.body.style.overflow = '';
   }
 
   async function showMapView() {
@@ -1206,7 +1255,6 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('#sceneModal').classList.contains('hidden')) { closeSceneModal(); return; }
-      if (!$('#opsModal').classList.contains('hidden')) { closeOpsModal(); return; }
       if (!$('#mapView').classList.contains('hidden')) closeMap();
     });
   }
@@ -1325,13 +1373,16 @@
     bindSessions();
     bindChat();
     bindDocPane();
+    bindModes();
     bindOps();
     bindSceneModal();
     bindMap();
     window.addEventListener('hashchange', handleRoute);
 
-    const auto = new URLSearchParams(location.search).get('ask');
+    const params = new URLSearchParams(location.search);
+    const auto = params.get('ask');
     if (auto) state.autoAsk = auto;
+    if (params.get('mode') === 'update') state.initialMode = 'update';
 
     await refreshScenes();
     await handleRoute();

@@ -31,25 +31,83 @@
       <div id="sessionList" class="sb-sessions"></div>
 
       <div class="sb-foot">
-        <button id="opsBtn" class="sb-foot-btn" type="button">▤ 语料与更新</button>
+        <button id="opsBtn" class="sb-foot-btn" type="button" title="切换到解析/更新 Wiki 模式">▤ 解析 / 更新 Wiki</button>
         <button id="mapBtn" class="sb-foot-btn" type="button">◈ 链接图谱</button>
         <button id="manageBtn" class="sb-foot-btn" type="button">⚙ 场景管理</button>
       </div>
     </aside>
 
-    <!-- ============================== center: chat ============================== -->
+    <!-- ============================== center: chat / update mode ============================== -->
     <main class="chat-pane">
       <header class="chat-head">
         <div class="chat-head-main">
-          <div class="chat-head-kicker">Vibe Research · 对话式检索</div>
+          <div class="chat-head-kicker" id="chatKicker">Vibe Research · 对话式检索</div>
           <div class="chat-head-title" id="chatTitle">新会话</div>
         </div>
-        <div class="chat-head-sub">只读分析员 · 引用出处 · 没有就明说没有</div>
+        <div class="chat-head-right">
+          <div class="mode-tabs" role="tablist" aria-label="模式切换">
+            <button id="modeChat" class="mode-tab active" type="button" role="tab" aria-selected="true">问答模式</button>
+            <button id="modeUpdate" class="mode-tab" type="button" role="tab" aria-selected="false">解析更新</button>
+          </div>
+          <div class="chat-head-sub" id="chatSub">只读分析员 · 引用出处 · 没有就明说没有</div>
+        </div>
       </header>
 
       <div id="chatScroll" class="chat-scroll" aria-live="polite"></div>
 
-      <div class="composer-wrap">
+      <section id="updatePane" class="update-pane hidden" aria-label="解析与更新 Wiki">
+        <div class="update-inner">
+          <section class="ops-card" id="opsCard">
+            <div class="ops-status">
+              <div class="ops-line"><span>语料文档</span><b id="opsDocs">—</b></div>
+              <div class="ops-line"><span>待处理</span><b id="opsPending">—</b></div>
+              <div class="ops-line"><span>上次构建</span><b id="opsUpdated">—</b></div>
+            </div>
+
+            <div id="jobBox" class="job-box hidden">
+              <div class="job-head"><span class="job-phase" id="jobPhase">准备中</span><span class="job-time" id="jobTime"></span></div>
+              <div class="job-bar"><i id="jobBar"></i></div>
+              <div class="job-log" id="jobLog"></div>
+            </div>
+
+            <div class="ops-block">
+              <div class="ops-label">上传文档 —— 拖拽到下方区域，或点击选择文件（可多选）</div>
+              <div class="drop-zone" id="dropZone">
+                <div class="dz-icon">⇧</div>
+                <div class="dz-title">把文档拖到这里，或点击选择文件</div>
+                <div class="dz-sub">支持 Word (.docx) · Excel (.xlsx / .xlsm) · PPT (.pptx) · PDF · CSV / TSV · HTML · Markdown · TXT</div>
+                <label class="file-label dz-btn">选择文件<input id="docFile" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.html,.htm,.docx,.xlsx,.xlsm,.pptx,.pdf" multiple hidden></label>
+              </div>
+            </div>
+
+            <div class="ops-block">
+              <div class="ops-label">或粘贴纯文本作为语料</div>
+              <input id="docName" class="ops-input" placeholder="文件名，如 补录-2026Q1.txt">
+              <textarea id="docText" class="ops-textarea" rows="3" placeholder="粘贴文档正文；若首行不是 [SOURCE: ...]，会自动补上出处头"></textarea>
+              <div class="ops-row">
+                <span class="muted">添加后需点击下方“更新 Wiki”解析入库</span>
+                <button id="docAddBtn" type="button" class="mini-btn">添加文本</button>
+              </div>
+            </div>
+
+            <div class="ops-actions">
+              <button id="updateBtn" class="primary-btn" type="button">更新 Wiki</button>
+              <button id="rebuildBtn" class="ghost-btn" type="button" title="清空 wiki 并用全部语料重建">全量重建</button>
+            </div>
+
+            <details class="ops-details">
+              <summary>语料文件 <span id="docCountTag"></span></summary>
+              <ul id="docList" class="doc-list"></ul>
+            </details>
+            <details class="ops-details">
+              <summary>版本快照 <span id="snapCountTag"></span></summary>
+              <ul id="snapList" class="snap-list"></ul>
+            </details>
+          </section>
+        </div>
+      </section>
+
+      <div class="composer-wrap" id="composerWrap">
         <form id="askForm" class="composer">
           <textarea id="askInput" rows="2" placeholder="向当前场景的知识库提问…（Enter 发送，Shift+Enter 换行）" spellcheck="false"></textarea>
           <button id="askBtn" type="submit" class="send-btn">发送 <span class="arrow">→</span></button>
@@ -75,57 +133,6 @@
   </div>
 
   <!-- ============================== modals ============================== -->
-
-  <div id="opsModal" class="ops-modal hidden" role="dialog" aria-label="语料与更新">
-    <div class="ops-sheet">
-      <div class="map-head">
-        <div>
-          <div class="card-kicker">创建 · 更新 · 版本</div>
-          <h2 class="map-title">语料与更新</h2>
-          <p class="map-sub">上传或删除语料，构建 / 增量更新 Wiki，查看任务进度与版本快照。</p>
-        </div>
-        <button id="opsClose" class="map-close" type="button">关闭 ✕</button>
-      </div>
-
-      <section class="ops-card" id="opsCard">
-        <div class="ops-status">
-          <div class="ops-line"><span>语料文档</span><b id="opsDocs">—</b></div>
-          <div class="ops-line"><span>待处理</span><b id="opsPending">—</b></div>
-          <div class="ops-line"><span>上次构建</span><b id="opsUpdated">—</b></div>
-        </div>
-
-        <div id="jobBox" class="job-box hidden">
-          <div class="job-head"><span class="job-phase" id="jobPhase">准备中</span><span class="job-time" id="jobTime"></span></div>
-          <div class="job-bar"><i id="jobBar"></i></div>
-          <div class="job-log" id="jobLog"></div>
-        </div>
-
-        <div class="ops-block">
-          <div class="ops-label">添加新文档 —— 支持 Word / Excel / PPT / PDF / CSV / HTML / 文本；更新时只处理新文档，并合并进现有 wiki</div>
-          <input id="docName" class="ops-input" placeholder="文件名，如 补录-2026Q1.txt">
-          <textarea id="docText" class="ops-textarea" rows="3" placeholder="粘贴文档正文；若首行不是 [SOURCE: ...]，会自动补上出处头"></textarea>
-          <div class="ops-row">
-            <label class="file-label">选择文件（Word / Excel / PPT / PDF…）<input id="docFile" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.html,.htm,.docx,.xlsx,.xlsm,.pptx,.pdf" multiple hidden></label>
-            <button id="docAddBtn" type="button" class="mini-btn">添加文档</button>
-          </div>
-        </div>
-
-        <div class="ops-actions">
-          <button id="updateBtn" class="primary-btn" type="button">更新 Wiki</button>
-          <button id="rebuildBtn" class="ghost-btn" type="button" title="清空 wiki 并用全部语料重建">全量重建</button>
-        </div>
-
-        <details class="ops-details">
-          <summary>语料文件 <span id="docCountTag"></span></summary>
-          <ul id="docList" class="doc-list"></ul>
-        </details>
-        <details class="ops-details">
-          <summary>版本快照 <span id="snapCountTag"></span></summary>
-          <ul id="snapList" class="snap-list"></ul>
-        </details>
-      </section>
-    </div>
-  </div>
 
   <div id="mapView" class="map-view hidden" role="dialog" aria-label="链接图谱">
     <div class="map-head">
