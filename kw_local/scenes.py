@@ -416,6 +416,15 @@ def _sessions_path(sid: str) -> Path:
     return scene_paths(sid)["root"] / "sessions.json"
 
 
+def _normalize_sessions(sessions: list[dict]) -> list[dict]:
+    for s in sessions:
+        if not isinstance(s, dict):
+            continue
+        s.setdefault("kind", "chat")
+        s.setdefault("messages", [])
+    return sessions
+
+
 def save_sessions(sid: str, sessions: list[dict]) -> None:
     require_scene(sid)
     _sessions_path(sid).write_text(
@@ -430,9 +439,9 @@ def load_sessions(sid: str) -> list[dict]:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict) and isinstance(data.get("sessions"), list):
-                return data["sessions"]
+                return _normalize_sessions(data["sessions"])
             if isinstance(data, list):
-                return data
+                return _normalize_sessions(data)
         except Exception:
             pass
     sessions: list[dict] = []
@@ -443,6 +452,7 @@ def load_sessions(sid: str) -> list[dict]:
         title = question[:40] + ("…" if len(question) > 40 else "")
         sessions.append({
             "id": "s-" + uuid.uuid4().hex[:8],
+            "kind": "chat",
             "title": title or "未命名会话",
             "created_at": at,
             "updated_at": at,
@@ -464,6 +474,7 @@ def list_sessions(sid: str) -> list[dict]:
         msgs = s.get("messages", [])
         out.append({
             "id": s.get("id"),
+            "kind": s.get("kind", "chat"),
             "title": s.get("title") or "未命名会话",
             "created_at": s.get("created_at"),
             "updated_at": s.get("updated_at"),
@@ -499,13 +510,14 @@ def append_message(sid: str, session_id: str | None, question: str, record: dict
     sess: dict | None = None
     if session_id:
         for s in sessions:
-            if s.get("id") == session_id:
+            if s.get("id") == session_id and s.get("kind", "chat") == "chat":
                 sess = s
                 break
     if sess is None:
         title = question[:40] + ("…" if len(question) > 40 else "")
         sess = {
             "id": "s-" + uuid.uuid4().hex[:8],
+            "kind": "chat",
             "title": title or "未命名会话",
             "created_at": now,
             "updated_at": now,
@@ -521,6 +533,108 @@ def append_message(sid: str, session_id: str | None, question: str, record: dict
     sess["updated_at"] = now
     save_sessions(sid, sessions[:100])
     return sess
+
+
+# --------------------------------------------------------------------------- ingest sessions
+
+
+def _wiki_page_slugs(wiki: Path) -> list[str]:
+    if not wiki.is_dir():
+        return []
+    return sorted(p.relative_to(wiki).with_suffix("").as_posix()
+                  for p in wiki.rglob("*.md") if p.is_file())
+
+
+def wiki_page_info(sid: str) -> dict:
+    wiki = scene_paths(sid)["wiki"]
+    slugs = _wiki_page_slugs(wiki)
+    return {"pages": len(slugs), "slugs": slugs}
+
+
+def create_ingest_session(sid: str, *, docs: list[dict], errors: list[dict], note: str,
+                          job: dict, before: dict) -> dict:
+    require_scene(sid)
+    sessions = load_sessions(sid)
+    now = _now()
+    docs = docs or []
+    if docs:
+        base = docs[0].get("source") or docs[0].get("name") or "文档"
+        title = f"解析更新 · {base}" + (f" 等 {len(docs)} 篇" if len(docs) > 1 else "")
+    elif note:
+        title = note[:40] + ("…" if len(note) > 40 else "")
+    else:
+        title = "解析与更新 Wiki"
+    state = job.get("state")
+    status = "running" if state == "running" else ("done" if state == "done" else "error")
+    message = {
+        "id": "m-" + uuid.uuid4().hex[:8],
+        "type": "ingest",
+        "at": now,
+        "note": note,
+        "docs": docs,
+        "doc_errors": errors or [],
+        "job_id": job.get("id"),
+        "job_kind": job.get("kind"),
+        "status": status,
+        "before_pages": (before or {}).get("pages", 0),
+        "before_slugs": (before or {}).get("slugs", []),
+        "log": list(job.get("log") or []),
+        "phase": job.get("phase"),
+        "result": None,
+        "error": None,
+        "finished_at": None,
+    }
+    sess = {
+        "id": "s-" + uuid.uuid4().hex[:8],
+        "kind": "ingest",
+        "title": title[:60],
+        "created_at": now,
+        "updated_at": now,
+        "messages": [message],
+    }
+    sessions.insert(0, sess)
+    save_sessions(sid, sessions[:100])
+    return sess
+
+
+def finalize_ingest_job(sid: str, job: dict) -> dict | None:
+    """Write a finished job's outcome back into the ingest session that started it."""
+    try:
+        sessions = load_sessions(sid)
+    except Exception:
+        return None
+    changed = False
+    target_session = None
+    for sess in sessions:
+        for msg in sess.get("messages", []):
+            if msg.get("type") != "ingest" or msg.get("job_id") != job.get("id"):
+                continue
+            msg["status"] = "done" if job.get("state") == "done" else "error"
+            msg["log"] = list(job.get("log") or [])
+            msg["phase"] = job.get("phase")
+            msg["error"] = job.get("error")
+            msg["finished_at"] = job.get("finished_at")
+            if job.get("state") == "done":
+                res = job.get("result") or {}
+                wiki = res.get("wiki") or {}
+                after_slugs = _wiki_page_slugs(scene_paths(sid)["wiki"])
+                before_slugs = set(msg.get("before_slugs") or [])
+                new_slugs = [s for s in after_slugs if s not in before_slugs]
+                msg["result"] = {
+                    "seconds": res.get("seconds"),
+                    "usage": res.get("usage"),
+                    "wiki": wiki,
+                    "pages_before": msg.get("before_pages", 0),
+                    "pages_after": wiki.get("files", len(after_slugs)),
+                    "new_pages": new_slugs,
+                    "snapshot_before": job.get("snapshot_before"),
+                }
+            sess["updated_at"] = _now()
+            changed = True
+            target_session = sess
+    if changed:
+        save_sessions(sid, sessions)
+    return target_session
 
 
 # --------------------------------------------------------------------------- jobs
@@ -659,6 +773,10 @@ def _run_job(sid: str, job: dict) -> None:
             }
             job["log"].append(f"✓ 完成：wiki 共 {report.get('wiki', {}).get('files')} 页")
             persist()
+        try:
+            finalize_ingest_job(sid, job)
+        except Exception:
+            pass
     except Exception as exc:  # noqa: BLE001 - surfaced through the job status
         with _jobs_lock:
             job["state"] = "error"
@@ -667,3 +785,7 @@ def _run_job(sid: str, job: dict) -> None:
             job["error"] = f"{type(exc).__name__}: {exc}"
             job["log"].append(f"✗ {job['error']}")
             persist()
+        try:
+            finalize_ingest_job(sid, job)
+        except Exception:
+            pass

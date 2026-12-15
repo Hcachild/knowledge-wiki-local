@@ -1,4 +1,4 @@
-/* LLM Wiki — Vibe layout: sessions (left) · chat + tool timeline (center) · document viewer (right) */
+/* LLM Wiki — Vibe layout: sessions (left) · unified chat / ingest thread (center) · document viewer (right) */
 (() => {
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -24,10 +24,11 @@
     snapshots: [],
     job: null,
     graph: null,
-    current: null,       // current right-panel page
+    current: null,
     docSlug: null,
     sessions: [],
     activeSession: null,
+    pendingFiles: [],
     pendingQuery: '',
     autoAsk: null,
     asking: false,
@@ -57,6 +58,8 @@
     if (!base || /^\d/.test(base) || base.includes('/') || base !== base.toLowerCase()) return base;
     return base.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   };
+
+  const sessionKind = (s) => (s && s.kind) || 'chat';
 
   async function request(url, method = 'GET', body = null) {
     const opts = { method, headers: {} };
@@ -162,7 +165,7 @@
     if (state.streamAbort) { try { state.streamAbort.abort(); } catch (_) { /* ignore */ } state.streamAbort = null; }
     state.asking = false;
     const askBtnEl = $('#askBtn');
-    if (askBtnEl) { askBtnEl.disabled = false; askBtnEl.textContent = '发送 →'; }
+    if (askBtnEl) { askBtnEl.disabled = false; }
     const sameScene = state.sceneId === sid;
     try {
       const [meta, tree, docsData, snaps, jobData, sessionsData] = await Promise.all([
@@ -186,29 +189,23 @@
       state.docSlug = null;
       state.activeSession = null;
       state.pendingQuery = '';
+      state.pendingFiles = [];
       localStorage.setItem('kw:scene', sid);
 
       renderSceneChrome();
       populateDocSelect();
       renderOps();
 
-      const stored = localStorage.getItem('kw:session:' + sid);
-      const target = state.sessions.find((s) => s.id === stored) || state.sessions[0] || null;
-      if (target) {
-        try {
-          const detail = await getJSON(sceneUrl('/sessions/' + encodeURIComponent(target.id)));
-          state.activeSession = detail.session;
-        } catch (_) { state.activeSession = null; }
-      }
+      const running = !!(state.job && state.job.state === 'running');
+      const mode = state.initialMode || (sameScene ? state.mode : null) || (running ? 'update' : 'chat');
+      state.initialMode = null;
+      state.mode = mode === 'update' ? 'update' : 'chat';
+      await restoreActiveForMode();
+      applyModeChrome();
       renderSessions();
       renderChat();
 
-      if (state.job && state.job.state === 'running') startJobPolling(); else stopJobPolling();
-
-      if (!sameScene) state.mode = null;
-      if (state.initialMode) { setMode(state.initialMode); state.initialMode = null; }
-      else if (state.job && state.job.state === 'running') setMode('update');
-      else setMode(state.mode || 'chat');
+      if (running) startJobPolling(); else stopJobPolling();
 
       if (state.autoAsk) {
         const q = state.autoAsk;
@@ -250,21 +247,94 @@
     document.title = `${m.name} — LLM Wiki`;
   }
 
-  /* ------------------------------------------------------------------ sessions (left) */
+  /* ------------------------------------------------------------------ mode & sessions */
+
+  function refreshChatHeader() {
+    $('#chatKicker').textContent = 'Vibe Research · 对话式检索';
+    const sess = state.activeSession;
+    $('#chatTitle').textContent = sess ? (sess.title || '会话') : '新会话';
+    $('#chatSub').textContent = '只读分析员 · 引用出处 · 没有就明说没有';
+  }
+
+  function updateChatHeader() {
+    if (state.mode === 'update') {
+      $('#chatKicker').textContent = 'Knowledge Ingest · 文档入库';
+      const sess = state.activeSession && sessionKind(state.activeSession) === 'ingest' ? state.activeSession : null;
+      $('#chatTitle').textContent = sess ? (sess.title || '解析与更新 Wiki') : '解析与更新 Wiki';
+      $('#chatSub').textContent = '上传或粘贴文档 · 解析后合并进当前 Wiki';
+    } else {
+      refreshChatHeader();
+    }
+  }
+
+  function applyModeChrome() {
+    const isUpdate = state.mode === 'update';
+    $('#modeChat').classList.toggle('active', !isUpdate);
+    $('#modeUpdate').classList.toggle('active', isUpdate);
+    $('#modeChat').setAttribute('aria-selected', String(!isUpdate));
+    $('#modeUpdate').setAttribute('aria-selected', String(isUpdate));
+    $('#opsBtn').classList.toggle('active', isUpdate);
+    $('#ingestBar').classList.toggle('hidden', !isUpdate);
+    const input = $('#askInput');
+    const btn = $('#askBtn');
+    if (!state.asking) {
+      if (isUpdate) {
+        input.placeholder = '说明（可选）… 拖入 / 添加文档后点右侧按钮解析并更新 Wiki';
+        btn.textContent = '解析更新 →';
+        $('#composerHint').textContent = '解析更新模式 · 文档自动转换 → 抽取 → 补缺 → 核对 → 整理，并合并进现有 Wiki';
+      } else {
+        input.placeholder = '向当前场景的知识库提问…（Enter 发送，Shift+Enter 换行）';
+        btn.textContent = '发送 →';
+        $('#composerHint').textContent = '只读 · 每条事实标注出处 · 回答会引用 wiki 页面并在右侧可查';
+      }
+    }
+    updateChatHeader();
+    renderAttachments();
+  }
+
+  async function restoreActiveForMode() {
+    const sid = state.sceneId;
+    if (!sid) { state.activeSession = null; return; }
+    const key = `kw:session:${state.mode}:${sid}`;
+    const stored = localStorage.getItem(key);
+    const wantKind = state.mode === 'update' ? 'ingest' : 'chat';
+    const sessions = state.sessions || [];
+    let chosen = sessions.find((s) => s.id === stored && sessionKind(s) === wantKind);
+    if (!chosen) chosen = sessions.find((s) => sessionKind(s) === wantKind) || null;
+    if (!chosen) { state.activeSession = null; return; }
+    try {
+      const detail = await getJSON(sceneUrl('/sessions/' + encodeURIComponent(chosen.id)));
+      state.activeSession = detail.session;
+      localStorage.setItem(key, chosen.id);
+    } catch (_) { state.activeSession = null; }
+  }
+
+  async function switchMode(mode) {
+    const next = mode === 'update' ? 'update' : 'chat';
+    if (state.asking) { toast('当前任务进行中，请稍候再切换'); return; }
+    if (state.mode === next) { applyModeChrome(); return; }
+    state.mode = next;
+    await restoreActiveForMode();
+    applyModeChrome();
+    renderSessions();
+    renderChat();
+    if (next === 'chat') $('#askInput').focus();
+  }
 
   function renderSessions() {
     const box = $('#sessionList');
     $('#sessionCount').textContent = `(${state.sessions.length})`;
     if (!state.sessions.length) {
-      box.innerHTML = '<div class="sb-empty">还没有会话。<br>点击「新会话」开始提问。</div>';
+      box.innerHTML = '<div class="sb-empty">还没有会话。<br>点击「新会话」开始提问，或切到解析更新模式导入文档。</div>';
       return;
     }
     box.innerHTML = state.sessions.map((s) => {
       const active = state.activeSession && state.activeSession.id === s.id;
+      const kind = sessionKind(s);
       return `<div class="sess-item${active ? ' active' : ''}" data-id="${esc(s.id)}" role="button" tabindex="0" title="${esc(s.title || '')}">
         <div class="sess-main">
           <div class="sess-title">${esc(s.title || '未命名会话')}</div>
-          <div class="sess-meta">${esc(fmtTime(s.updated_at))} · ${s.message_count} 条</div>
+          <div class="sess-meta"><span class="sess-kind ${kind}">${kind === 'ingest' ? '入库' : '问答'}</span>${esc(fmtTime(s.updated_at))} · ${s.message_count} 条</div>
         </div>
         <button class="sess-del" type="button" data-id="${esc(s.id)}" title="删除会话">✕</button>
       </div>`;
@@ -273,9 +343,9 @@
 
   function bindSessions() {
     $('#newSessionBtn').addEventListener('click', () => {
-      setMode('chat');
+      if (state.asking) { toast('当前任务进行中，请稍候'); return; }
       state.activeSession = null;
-      if (state.sceneId) localStorage.removeItem('kw:session:' + state.sceneId);
+      if (state.sceneId) localStorage.removeItem(`kw:session:${state.mode}:${state.sceneId}`);
       renderSessions();
       renderChat();
       $('#askInput').focus();
@@ -284,13 +354,14 @@
       const del = e.target.closest('.sess-del');
       if (del) {
         e.stopPropagation();
-        if (!confirm('删除这个会话？其中的问答记录会一并删除。')) return;
+        if (state.asking) { toast('当前任务进行中，请稍候'); return; }
+        if (!confirm('删除这个会话？其中的记录会一并删除。')) return;
         try {
           const res = await delJSON(sceneUrl('/sessions/' + encodeURIComponent(del.dataset.id)));
           state.sessions = res.sessions || [];
           if (state.activeSession && state.activeSession.id === del.dataset.id) {
             state.activeSession = null;
-            localStorage.removeItem('kw:session:' + state.sceneId);
+            localStorage.removeItem(`kw:session:${state.mode}:${state.sceneId}`);
           }
           renderSessions();
           renderChat();
@@ -303,17 +374,21 @@
   }
 
   async function openSession(id) {
+    if (state.asking) { toast('当前任务进行中，请稍候'); return; }
     try {
       const data = await getJSON(sceneUrl('/sessions/' + encodeURIComponent(id)));
       state.activeSession = data.session;
-      localStorage.setItem('kw:session:' + state.sceneId, id);
-      if (state.mode === 'update') setMode('chat');
+      const kind = sessionKind(data.session);
+      state.mode = kind === 'ingest' ? 'update' : 'chat';
+      localStorage.setItem(`kw:session:${state.mode}:${state.sceneId}`, id);
+      applyModeChrome();
       renderSessions();
       renderChat();
+      scrollChatBottom();
     } catch (err) { toast('会话加载失败：' + err.message); }
   }
 
-  /* ------------------------------------------------------------------ chat (center) */
+  /* ------------------------------------------------------------------ chat rendering */
 
   function formatAnswer(answer) {
     const lines = String(answer || '').split(/\r?\n/);
@@ -403,11 +478,11 @@
         <div class="empty-mark">✎</div>
         <h2>这个场景还没有 Wiki</h2>
         <p>${hasDocs
-          ? `语料里已有 ${state.docs.length} 篇文档。${running ? '正在构建中，打开左下“语料与更新”查看进度。' : '点击下方按钮开始构建，或先在“语料与更新”里调整文档。'}`
-          : '先在左下“语料与更新”里添加文档，再回来构建。'}</p>
+          ? `语料里已有 ${state.docs.length} 篇文档。${running ? '正在解析中，稍候即可看到结果。' : '点击下方按钮开始构建，或切到“解析更新”查看文档。'}`
+          : '切到“解析更新”模式，上传或拖入文档即可开始构建。'}</p>
         <div class="welcome-actions">
           ${hasDocs && !running ? '<button id="buildNowBtn" class="primary-btn big" type="button">开始构建 Wiki</button>' : ''}
-          <button id="openOpsBtn2" class="ghost-btn" type="button">打开语料与更新</button>
+          <button id="openOpsBtn2" class="ghost-btn" type="button">查看语料与快照</button>
         </div>
       </div>`;
     }
@@ -444,39 +519,167 @@
       </div>`;
   }
 
-  function refreshChatHeader() {
-    $('#chatKicker').textContent = 'Vibe Research · 对话式检索';
-    const sess = state.activeSession;
-    $('#chatTitle').textContent = sess ? (sess.title || '会话') : '新会话';
-    $('#chatSub').textContent = '只读分析员 · 引用出处 · 没有就明说没有';
+  /* ---- ingest rendering ---- */
+
+  function fileChipsHtml(docs) {
+    return (docs || []).map((d) => `<span class="file-chip"><span class="fc-name">${esc(d.source || d.name)}</span>${d.format ? `<span class="fc-kind">${esc(String(d.format).toUpperCase())}</span>` : ''}</span>`).join('');
   }
 
-  function setMode(mode) {
-    state.mode = mode === 'update' ? 'update' : 'chat';
-    const isUpdate = state.mode === 'update';
-    $('#chatScroll').classList.toggle('hidden', isUpdate);
-    $('#updatePane').classList.toggle('hidden', !isUpdate);
-    $('#composerWrap').classList.toggle('hidden', isUpdate);
-    $('#modeChat').classList.toggle('active', !isUpdate);
-    $('#modeUpdate').classList.toggle('active', isUpdate);
-    $('#modeChat').setAttribute('aria-selected', String(!isUpdate));
-    $('#modeUpdate').setAttribute('aria-selected', String(isUpdate));
-    $('#opsBtn').classList.toggle('active', isUpdate);
-    if (isUpdate) {
-      $('#chatKicker').textContent = 'Knowledge Ingest · 文档入库';
-      $('#chatTitle').textContent = '解析与更新 Wiki';
-      $('#chatSub').textContent = '上传或粘贴文档 · 解析后合并进当前 Wiki';
-      renderOps();
-    } else {
-      refreshChatHeader();
+  function docErrorChipsHtml(errors) {
+    if (!errors || !errors.length) return '';
+    return `<div class="file-chips error-chips">${errors.map((e) => `<span class="file-chip error" title="${esc(e.error)}">✗ ${esc(e.source)}：${esc(e.error)}</span>`).join('')}</div>`;
+  }
+
+  function ingestWelcomeHtml() {
+    const pending = state.pending;
+    return `<div class="welcome ingest-welcome">
+      <div class="welcome-kicker">KNOWLEDGE INGEST · 文档入库</div>
+      <h2>把文档丢进来，解析并更新 Wiki</h2>
+      <p>拖拽 Word / Excel / PPT / PDF / CSV / HTML / 文本到窗口任意位置，或点下方「添加文档」，然后点「解析更新」。分析员会转换文档、抽取事实、补缺、核对并整理进当前场景的 Wiki。</p>
+      <div class="ingest-quickstats">语料 ${state.docs.length} 篇 · 待处理 ${pending} 篇 · 上次构建 ${esc(fmtTime(state.meta ? state.meta.updated_at : null))}</div>
+      ${pending > 0 ? `<div class="welcome-actions"><button id="ingestPendingBtn" class="primary-btn big" type="button">立即解析 ${pending} 篇待处理文档</button></div>` : ''}
+      <div class="welcome-hint">${state.docs.length === 0 ? '当前场景还没有语料，添加文档后发送即可自动构建 Wiki。' : '上传新文档后会进入待处理，发送即开始增量更新（只处理新增/修改的文档）。'}</div>
+    </div>`;
+  }
+
+  function ingestLogStepsHtml(log, running, phase) {
+    const lines = (log || []).filter((l) => String(l).trim());
+    const rows = lines.map((line, i) => {
+      const raw = String(line).trim();
+      const ok = !raw.startsWith('✗');
+      const text = raw.replace(/^[▸✓✗]\s*/, '');
+      const short = text.length > 86 ? text.slice(0, 86) + '…' : text;
+      return `<div class="step ingest-step">
+        <button class="step-head" type="button">
+          <span class="step-dot ${ok ? 'ok' : 'fail'}"></span>
+          <span class="step-no">STEP ${String(i + 1).padStart(2, '0')}</span>
+          <span class="step-tool ingest-step-title">${esc(short)}</span>
+          <span class="step-status ${ok ? 'ok' : 'fail'}">${ok ? '成功' : '失败'}</span>
+          <span class="step-chev">▾</span>
+        </button>
+        <div class="step-body"><pre class="step-preview">${esc(raw)}</pre></div>
+      </div>`;
+    }).join('');
+    const liveRow = running ? `<div class="step ingest-step live-step">
+        <div class="step-head">
+          <span class="step-dot running"></span>
+          <span class="step-no">NOW</span>
+          <span class="step-tool ingest-step-title">${esc(phase || '执行中…')}</span>
+          <span class="step-status running">进行中</span>
+        </div>
+      </div>` : '';
+    const count = lines.length + (running ? 1 : 0);
+    return `<div class="steps ingest-steps"><div class="steps-title">解析流程 · ${count} 步${running ? ' · 实时运行中' : ''}</div>${rows}${liveRow}</div>`;
+  }
+
+  function ingestProgressPct(phase, status) {
+    if (status === 'done' || status === 'error') return 100;
+    const p = phase || '';
+    if (p.includes('抽取')) return 22;
+    if (p.includes('补缺')) return 50;
+    if (p.includes('核对')) return 62;
+    if (p.includes('整理')) return 88;
+    return 10;
+  }
+
+  function ingestMessageHtml(m) {
+    const liveJob = (m.status === 'running' && state.job && String(state.job.id) === String(m.job_id)) ? state.job : null;
+    const jobState = liveJob ? liveJob.state : m.status;
+    const running = jobState === 'running';
+    const log = liveJob ? (liveJob.log || []) : (m.log || []);
+    const phase = liveJob ? liveJob.phase : (m.phase || '');
+    const docs = m.docs || [];
+    const errors = m.doc_errors || [];
+    const res = m.result || {};
+    const beforeN = m.before_pages;
+    const kindLabel = JOB_KIND_LABELS[m.job_kind] || '更新';
+
+    let finalHtml = '';
+    if (running) {
+      const pct = ingestProgressPct(phase, 'running');
+      finalHtml = `<div class="final-card running-card">
+        <div class="final-kicker">运行中</div>
+        <div class="job-bar"><i style="width:${pct}%"></i></div>
+        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在执行：${esc(phase || '准备中')}…</div>
+      </div>`;
+    } else if (jobState === 'error') {
+      finalHtml = `<div class="final-card error-card">
+        <div class="final-kicker">FINAL OUTPUT · 任务失败</div>
+        <div class="final-text">${esc(m.error || '解析任务失败')}</div>
+      </div>`;
+    } else if (jobState === 'done') {
+      const newPages = res.new_pages || [];
+      const pageLabel = (slug) => {
+        const parts = String(slug).split('/');
+        if (parts.length === 1) return ROOT_LABELS[slug] || pretty(slug, slug);
+        const base = parts.pop();
+        const sec = SECTION_LABELS[parts[0]] || parts[0];
+        return `${sec} · ${pretty(base, base)}`;
+      };
+      const newChips = newPages.slice(0, 18).map((slug) => `<button type="button" class="doc-rel new-page" data-slug="${esc(slug)}">${esc(pageLabel(slug))}</button>`).join('')
+        + (newPages.length > 18 ? `<span class="muted">等 ${newPages.length} 个</span>` : '');
+      const u = res.usage || {};
+      finalHtml = `<div class="final-card">
+        <div class="final-kicker">FINAL OUTPUT · 最终输出</div>
+        <div class="final-title">✓ Wiki 已${esc(kindLabel)}</div>
+        <div class="final-text">
+          <p>页面：<strong>${beforeN != null ? beforeN : '—'} → ${res.pages_after != null ? res.pages_after : '—'}</strong>${newPages.length ? `（新增 ${newPages.length} 页）` : '（无新增页面）'}</p>
+        </div>
+        ${newPages.length ? `<div class="ingest-newpages"><span class="ac-label">新增页面</span><div class="doc-rel-list">${newChips}</div></div>` : ''}
+        <div class="ask-meta">
+          ${res.seconds != null ? `<span>${res.seconds} 秒</span>` : ''}
+          ${u.calls ? `<span>${u.calls} 次模型调用</span>` : ''}
+          ${(u.input_tokens || u.output_tokens) ? `<span>${fmt((u.input_tokens || 0) + (u.output_tokens || 0))} token</span>` : ''}
+          ${res.snapshot_before ? `<span>快照 ${esc(res.snapshot_before)}</span>` : ''}
+        </div>
+      </div>`;
     }
+
+    return `<div class="msg user">
+        <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">${esc(fmtTime(m.at))}</span></div>
+        <div class="user-bubble ingest-bubble">
+          ${m.note ? `<div class="ingest-note">${esc(m.note)}</div>` : ''}
+          ${docs.length ? `<div class="file-chips">${fileChipsHtml(docs)}</div>` : (!m.note ? '<div class="ingest-note">解析并更新 Wiki</div>' : '')}
+          ${docErrorChipsHtml(errors)}
+        </div>
+      </div>
+      <div class="msg assistant">
+        <div class="msg-head"><span class="msg-who">知识库构建员</span><span class="msg-time">${running ? '实时运行中…' : esc(fmtTime(m.finished_at || m.at))}</span></div>
+        ${ingestLogStepsHtml(log, running, phase)}
+        ${finalHtml}
+      </div>`;
+  }
+
+  function ingestPendingHtml(files, note) {
+    const chips = (files || []).map((f) => `<span class="file-chip"><span class="fc-name">${esc(f.name)}</span><span class="fc-kind">${esc((f.name.split('.').pop() || '').toUpperCase())}</span></span>`).join('');
+    return `<div class="msg user">
+        <div class="msg-head"><span class="msg-who">你</span><span class="msg-time">刚刚</span></div>
+        <div class="user-bubble ingest-bubble">
+          ${note ? `<div class="ingest-note">${esc(note)}</div>` : ''}
+          ${chips ? `<div class="file-chips">${chips}</div>` : ''}
+        </div>
+      </div>
+      <div class="msg assistant">
+        <div class="msg-head"><span class="msg-who">知识库构建员</span><span class="msg-time">准备中…</span></div>
+        <div class="ask-loading"><span class="dots"><span></span><span></span><span></span></span> 正在转换文档并启动解析…</div>
+      </div>`;
   }
 
   function renderChat() {
     const box = $('#chatScroll');
+    updateChatHeader();
+    if (state.mode === 'update') {
+      const sess = state.activeSession;
+      if (!sess || sessionKind(sess) !== 'ingest' || !sess.messages || !sess.messages.length) {
+        box.innerHTML = ingestWelcomeHtml();
+      } else {
+        box.innerHTML = sess.messages.map(ingestMessageHtml).join('');
+        scrollChatBottom();
+      }
+      return;
+    }
     const sess = state.activeSession;
-    if (state.mode !== 'update') refreshChatHeader();
-    if (!sess || !sess.messages || !sess.messages.length) {
+    if (!sess || sessionKind(sess) !== 'chat' || !sess.messages || !sess.messages.length) {
       box.innerHTML = welcomeHtml();
       return;
     }
@@ -488,6 +691,8 @@
     const el = $('#chatScroll');
     if (el) el.scrollTop = el.scrollHeight;
   }
+
+  /* ------------------------------------------------------------------ Q&A streaming */
 
   function liveAssistantHtml(q) {
     return `<div class="msg user">
@@ -514,7 +719,7 @@
     btn.disabled = true;
     btn.textContent = '运行中…';
     const box = $('#chatScroll');
-    const hadMessages = !!(state.activeSession && state.activeSession.messages && state.activeSession.messages.length);
+    const hadMessages = !!(state.activeSession && sessionKind(state.activeSession) === 'chat' && state.activeSession.messages && state.activeSession.messages.length);
     if (hadMessages) box.insertAdjacentHTML('beforeend', liveAssistantHtml(q));
     else box.innerHTML = liveAssistantHtml(q);
     scrollChatBottom();
@@ -580,7 +785,7 @@
       if (state.sceneId !== sid) return;
       if (!donePayload) throw new Error('流式响应提前结束');
       state.activeSession = donePayload.session;
-      localStorage.setItem('kw:session:' + sid, donePayload.session_id);
+      localStorage.setItem(`kw:session:chat:${sid}`, donePayload.session_id);
       try {
         const list = await getJSON(sceneUrl('/sessions'));
         state.sessions = list.sessions || [];
@@ -602,25 +807,149 @@
     }
   }
 
+  /* ------------------------------------------------------------------ ingest (update mode) */
+
+  function renderAttachments() {
+    const host = $('#pendingAttach');
+    const files = state.pendingFiles || [];
+    if (state.mode !== 'update' || !files.length) {
+      host.classList.add('hidden');
+      host.innerHTML = '';
+      return;
+    }
+    host.classList.remove('hidden');
+    host.innerHTML = files.map((f, i) => `<span class="pending-chip"><span class="pc-name">${esc(f.name)}</span><span class="pc-size">${fmt(Math.max(1, Math.round(f.size / 1024)))} KB</span><button type="button" class="pc-del" data-i="${i}" title="移除">✕</button></span>`).join('');
+  }
+
+  function addPendingFiles(files) {
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    state.pendingFiles = state.pendingFiles.concat(list);
+    renderAttachments();
+    toast(`已添加 ${list.length} 个文件，点击「解析更新」开始处理`, 3000);
+    $('#askInput').focus();
+  }
+
+  async function submitIngest() {
+    if (state.asking || !state.sceneId) return;
+    const sid = state.sceneId;
+    const note = $('#askInput').value.trim();
+    const files = state.pendingFiles.slice();
+    if (!files.length && state.pending <= 0) {
+      toast('请先拖入 / 添加文档，或粘贴文本作为语料');
+      return;
+    }
+    state.asking = true;
+    const btn = $('#askBtn');
+    const originalLabel = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = '解析中…';
+    const box = $('#chatScroll');
+    const hasThread = !!(state.activeSession && sessionKind(state.activeSession) === 'ingest' && state.activeSession.messages && state.activeSession.messages.length);
+    if (hasThread) box.insertAdjacentHTML('beforeend', ingestPendingHtml(files, note));
+    else box.innerHTML = ingestPendingHtml(files, note);
+    scrollChatBottom();
+
+    try {
+      let saved = [];
+      let errors = [];
+      if (files.length) {
+        const fd = new FormData();
+        files.forEach((f) => fd.append('files', f, f.name));
+        const res = await fetch(`/api/scenes/${encodeURIComponent(sid)}/docs/upload`, { method: 'POST', body: fd });
+        let data = {};
+        try { data = await res.json(); } catch (_) { /* ignore */ }
+        if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+        if (state.sceneId !== sid) return;
+        saved = data.saved || [];
+        errors = data.errors || [];
+        state.docs = data.docs || [];
+        state.pending = data.pending || 0;
+        renderOps();
+        if (!saved.length) {
+          renderChat();
+          if (errors.length) alert('文档导入失败：\n' + errors.map((x) => `- ${x.source}：${x.error}`).join('\n'));
+          else toast('没有成功导入的文档');
+          return;
+        }
+      }
+      if (state.sceneId !== sid) return;
+      const r = await postJSON(sceneUrl('/sessions/ingest'), { docs: saved, doc_errors: errors, note, action: 'auto' });
+      if (state.sceneId !== sid) return;
+      state.activeSession = r.session;
+      localStorage.setItem(`kw:session:ingest:${sid}`, r.session_id);
+      state.pendingFiles = [];
+      $('#askInput').value = '';
+      state.job = r.job;
+      try {
+        const list = await getJSON(sceneUrl('/sessions'));
+        state.sessions = list.sessions || [];
+      } catch (_) { /* ignore */ }
+      state.mode = 'update';
+      applyModeChrome();
+      renderSessions();
+      renderChat();
+      scrollChatBottom();
+      startJobPolling();
+    } catch (err) {
+      if (state.sceneId === sid) {
+        renderChat();
+        box.insertAdjacentHTML('beforeend', `<div class="msg assistant"><div class="final-card error-card"><div class="final-kicker">请求失败</div><div class="final-text">${esc(err.message)}</div></div></div>`);
+        scrollChatBottom();
+      }
+    } finally {
+      state.asking = false;
+      btn.disabled = false;
+      btn.innerHTML = originalLabel;
+      applyModeChrome();
+    }
+  }
+
+  async function manualIngest(action) {
+    if (state.asking || !state.sceneId) return;
+    const sid = state.sceneId;
+    const note = action === 'rebuild' ? '全量重建 Wiki' : '';
+    try {
+      const r = await postJSON(sceneUrl('/sessions/ingest'), { docs: [], doc_errors: [], note, action });
+      if (state.sceneId !== sid) return;
+      state.activeSession = r.session;
+      localStorage.setItem(`kw:session:ingest:${sid}`, r.session_id);
+      state.job = r.job;
+      state.mode = 'update';
+      closeOpsModal();
+      try {
+        const list = await getJSON(sceneUrl('/sessions'));
+        state.sessions = list.sessions || [];
+      } catch (_) { /* ignore */ }
+      applyModeChrome();
+      renderSessions();
+      renderChat();
+      scrollChatBottom();
+      startJobPolling();
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
   function bindChat() {
     const form = $('#askForm');
     const input = $('#askInput');
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      submitAsk(input.value);
+      if (state.mode === 'update') submitIngest();
+      else submitAsk(input.value);
     });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        submitAsk(input.value);
+        if (state.mode === 'update') submitIngest();
+        else submitAsk(input.value);
       }
     });
     $('#chatScroll').addEventListener('click', (e) => {
-      if (e.target.closest('#buildNowBtn')) {
-        startJob('build');
-        return;
-      }
-      if (e.target.closest('#openOpsBtn2')) { setMode('update'); return; }
+      if (e.target.closest('#buildNowBtn')) { manualIngest('auto'); return; }
+      if (e.target.closest('#openOpsBtn2')) { openOpsModal(); return; }
+      if (e.target.closest('#ingestPendingBtn')) { manualIngest('auto'); return; }
       const sample = e.target.closest('.sample-q');
       if (sample) {
         input.value = sample.dataset.q;
@@ -633,10 +962,36 @@
       if (open) { navigateDoc(open.dataset.slug); return; }
       const ac = e.target.closest('.ac-link');
       if (ac) { navigateDoc(ac.dataset.slug); return; }
+      const np = e.target.closest('.new-page');
+      if (np) { navigateDoc(np.dataset.slug); return; }
       const head = e.target.closest('.step-head');
       if (head) {
         const step = head.closest('.step');
         if (step) step.classList.toggle('open');
+      }
+    });
+
+    // Drag & drop files anywhere on the chat area in update mode
+    const scroller = $('#chatScroll');
+    scroller.addEventListener('dragover', (e) => {
+      if (state.mode !== 'update') return;
+      e.preventDefault();
+      scroller.classList.add('dragover');
+    });
+    scroller.addEventListener('dragleave', () => scroller.classList.remove('dragover'));
+    scroller.addEventListener('drop', (e) => {
+      if (state.mode !== 'update') return;
+      e.preventDefault();
+      scroller.classList.remove('dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) addPendingFiles(e.dataTransfer.files);
+    });
+    window.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length && state.mode !== 'update') {
+        e.preventDefault();
+        toast('切换到“解析更新”模式后再拖入文档');
       }
     });
   }
@@ -674,7 +1029,7 @@
     state.current = null;
     $('#docView').innerHTML = `<div class="empty-state doc-empty"><div class="empty-mark">✎</div>
       <h2>还没有可查看的文档</h2>
-      <p>这个场景还没有 Wiki 页面。在左下“语料与更新”里添加文档并构建后，就能在这里浏览。</p></div>`;
+      <p>这个场景还没有 Wiki 页面。切到“解析更新”模式添加文档并解析后，就能在这里浏览。</p></div>`;
   }
 
   async function openDoc(slug, { updateHash = false } = {}) {
@@ -853,57 +1208,63 @@
     if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  /* ------------------------------------------------------------------ ops: docs, job, snapshots */
+  /* ------------------------------------------------------------------ ops modal: docs, job, snapshots */
 
   function renderOps() {
     const meta = state.meta;
     if (!meta) return;
     const pages = meta.pages || 0;
-    $('#opsDocs').textContent = state.docs.length;
-    $('#opsPending').textContent = state.pending;
-    $('#opsUpdated').textContent = meta.updated_at ? fmtTime(meta.updated_at) : '—';
-    $('#docCountTag').textContent = `(${state.docs.length})`;
-    $('#snapCountTag').textContent = `(${state.snapshots.length})`;
+    const setText = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+    setText('#opsDocs', state.docs.length);
+    setText('#opsPending', state.pending);
+    setText('#opsUpdated', meta.updated_at ? fmtTime(meta.updated_at) : '—');
+    setText('#docCountTag', `(${state.docs.length})`);
+    setText('#snapCountTag', `(${state.snapshots.length})`);
+    setText('#ingestStatus', `语料 ${state.docs.length} 篇 · 待处理 ${state.pending} 篇`);
 
-    $('#docList').innerHTML = state.docs.length
-      ? state.docs.map((d) => `<li class="doc-item" data-state="${esc(d.state)}">
-          <div class="doc-info">
-            <div class="doc-name">${esc(d.name)}</div>
-            <div class="doc-meta">${fmt(d.chars)} 字符 · ${esc(DOC_STATE_LABELS[d.state] || d.state)}</div>
-          </div>
-          <button class="mini-btn doc-del" type="button" data-name="${esc(d.name)}" title="删除这份语料">删除</button>
-        </li>`).join('')
-      : '<li class="muted">还没有文档，先在上方粘贴正文或选择文件。</li>';
+    const docList = $('#docList');
+    if (docList) {
+      docList.innerHTML = state.docs.length
+        ? state.docs.map((d) => `<li class="doc-item" data-state="${esc(d.state)}">
+            <div class="doc-info">
+              <div class="doc-name">${esc(d.name)}</div>
+              <div class="doc-meta">${fmt(d.chars)} 字符 · ${esc(DOC_STATE_LABELS[d.state] || d.state)}</div>
+            </div>
+            <button class="mini-btn doc-del" type="button" data-name="${esc(d.name)}" title="删除这份语料">删除</button>
+          </li>`).join('')
+        : '<li class="muted">还没有文档，在解析更新模式里添加。</li>';
+    }
 
-    $('#snapList').innerHTML = state.snapshots.length
-      ? state.snapshots.map((s) => `<li class="snap-item">
-          <div><div class="snap-label">${esc(s.label || '快照')}</div>
-          <div class="snap-meta">${fmtTime(s.at)} · ${s.pages} 页</div></div>
-          <button class="mini-btn" type="button" data-snap="${esc(s.id)}">恢复</button>
-        </li>`).join('')
-      : '<li class="muted">还没有快照。更新或重建前会自动创建。</li>';
+    const snapList = $('#snapList');
+    if (snapList) {
+      snapList.innerHTML = state.snapshots.length
+        ? state.snapshots.map((s) => `<li class="snap-item">
+            <div><div class="snap-label">${esc(s.label || '快照')}</div>
+            <div class="snap-meta">${fmtTime(s.at)} · ${s.pages} 页</div></div>
+            <button class="mini-btn" type="button" data-snap="${esc(s.id)}">恢复</button>
+          </li>`).join('')
+        : '<li class="muted">还没有快照。更新或重建前会自动创建。</li>';
+    }
 
     renderJob();
 
     const running = state.job && state.job.state === 'running';
     const btn = $('#updateBtn');
-    const canUpdate = !running && state.docs.length > 0 && (state.pending > 0 || pages <= 1);
-    btn.disabled = !canUpdate;
-    if (pages <= 1) btn.textContent = '构建 Wiki';
-    else if (state.pending > 0) btn.textContent = `更新 Wiki（${state.pending} 篇新文档）`;
-    else btn.textContent = '已是最新';
-    $('#rebuildBtn').disabled = running || state.docs.length === 0;
-
-    if (!state.activeSession && $('#buildNowBtn')) {
-      const b = $('#buildNowBtn');
-      b.disabled = running;
-      b.textContent = running ? '正在构建…' : '开始构建 Wiki';
+    if (btn) {
+      const canUpdate = !running && state.docs.length > 0 && (state.pending > 0 || pages <= 1);
+      btn.disabled = !canUpdate;
+      if (pages <= 1) btn.textContent = '构建 Wiki';
+      else if (state.pending > 0) btn.textContent = `更新 Wiki（${state.pending} 篇新文档）`;
+      else btn.textContent = '已是最新';
     }
+    const rebuild = $('#rebuildBtn');
+    if (rebuild) rebuild.disabled = running || state.docs.length === 0;
   }
 
   function renderJob() {
     const job = state.job;
     const box = $('#jobBox');
+    if (!box) return;
     if (!job) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     box.dataset.state = job.state || 'running';
@@ -939,6 +1300,10 @@
         const wasRunning = state.job && state.job.state === 'running';
         state.job = job || null;
         renderOps();
+        if (job && job.state === 'running' && state.mode === 'update' && state.activeSession
+            && sessionKind(state.activeSession) === 'ingest') {
+          renderChat();
+        }
         if (!job || job.state !== 'running') {
           stopJobPolling();
           if (job && job.state === 'done' && wasRunning) {
@@ -950,27 +1315,14 @@
           } else if (job && job.state === 'error' && wasRunning) {
             toast('任务失败：' + (job.error || '未知错误'));
             await refreshScenes();
-            if (!state.activeSession) renderChat();
+            await loadScene(sid);
+            await handleRoute();
           }
         }
       } catch (_) { /* transient; next tick retries */ }
     };
     state.jobTimer = setInterval(tick, 1500);
     tick();
-  }
-
-  async function startJob(kind) {
-    try {
-      const data = await postJSON(sceneUrl('/update'), { kind });
-      state.job = data.job;
-      setMode('update');
-      renderOps();
-      if (!state.activeSession) renderChat();
-      startJobPolling();
-      toast('任务已开始，进度见本面板');
-    } catch (e) {
-      toast(e.message);
-    }
   }
 
   async function addDocs(items) {
@@ -981,50 +1333,58 @@
       state.pending = res.pending || 0;
       renderOps();
       if (!state.activeSession) renderChat();
-      const pages = state.meta ? state.meta.pages : 0;
-      toast(`已添加 ${res.saved.length} 篇文档，点击“${pages <= 1 ? '开始构建 Wiki' : '更新 Wiki'}”处理`);
+      toast(`已添加 ${res.saved.length} 篇文档；切到“解析更新”发送即可入库`);
     } catch (e) {
       toast('添加失败：' + e.message);
     }
   }
 
-  function bindModes() {
-    $('#modeChat').addEventListener('click', () => {
-      setMode('chat');
-      renderChat();
-    });
-    $('#modeUpdate').addEventListener('click', () => setMode('update'));
-    $('#opsBtn').addEventListener('click', () => setMode('update'));
+  function openOpsModal() {
+    $('#opsModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeOpsModal() {
+    $('#opsModal').classList.add('hidden');
+    if ($('#sceneModal').classList.contains('hidden') && $('#pasteModal').classList.contains('hidden') && !state.mapOpen) {
+      document.body.style.overflow = '';
+    }
+  }
+  function openPasteModal() {
+    $('#pasteModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    $('#docText').focus();
+  }
+  function closePasteModal() {
+    $('#pasteModal').classList.add('hidden');
+    if ($('#sceneModal').classList.contains('hidden') && $('#opsModal').classList.contains('hidden') && !state.mapOpen) {
+      document.body.style.overflow = '';
+    }
   }
 
   function bindOps() {
-    async function uploadFiles(files) {
-      files = Array.from(files || []);
-      if (!files.length) return;
-      const sid = state.sceneId;
-      const fd = new FormData();
-      files.forEach((f) => fd.append('files', f, f.name));
-      toast(`正在转换并导入 ${files.length} 个文件…`, 8000);
-      try {
-        const res = await fetch(`/api/scenes/${encodeURIComponent(sid)}/docs/upload`, { method: 'POST', body: fd });
-        let data = {};
-        try { data = await res.json(); } catch (_) { /* ignore */ }
-        if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
-        if (state.sceneId !== sid) return;
-        state.docs = data.docs || [];
-        state.pending = data.pending || 0;
-        renderOps();
-        if (!state.activeSession) renderChat();
-        const saved = data.saved || [];
-        if (saved.length) {
-          toast(`已导入 ${saved.length} 篇：` + saved.slice(0, 2).map((s) => `${s.source} → ${s.name}`).join('；') + (saved.length > 2 ? ' 等' : ''), 6000);
-        }
-        const errors = data.errors || [];
-        if (errors.length) alert('以下文件导入失败：\n' + errors.map((x) => `- ${x.source}：${x.error}`).join('\n'));
-      } catch (err) {
-        toast('上传失败：' + err.message, 6000);
+    $('#docsBtn').addEventListener('click', openOpsModal);
+    $('#opsClose').addEventListener('click', closeOpsModal);
+    $('#opsModal').addEventListener('click', (e) => { if (e.target.id === 'opsModal') closeOpsModal(); });
+
+    $('#pasteBtn').addEventListener('click', openPasteModal);
+    $('#pasteClose').addEventListener('click', closePasteModal);
+    $('#pasteModal').addEventListener('click', (e) => { if (e.target.id === 'pasteModal') closePasteModal(); });
+
+    $('#attachBtn').addEventListener('click', () => $('#ingestFile').click());
+    $('#ingestFile').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      addPendingFiles(files);
+    });
+    $('#pendingAttach').addEventListener('click', (e) => {
+      const del = e.target.closest('.pc-del');
+      if (!del) return;
+      const idx = Number(del.dataset.i);
+      if (!isNaN(idx)) {
+        state.pendingFiles.splice(idx, 1);
+        renderAttachments();
       }
-    }
+    });
 
     $('#docAddBtn').addEventListener('click', async () => {
       const nameEl = $('#docName');
@@ -1040,22 +1400,7 @@
       await addDocs([{ name, content }]);
       nameEl.value = '';
       textEl.value = '';
-    });
-
-    $('#docFile').addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
-      e.target.value = '';
-      await uploadFiles(files);
-    });
-
-    const dz = $('#dropZone');
-    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
-    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
-    dz.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dz.classList.remove('dragover');
-      const files = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : null;
-      if (files && files.length) uploadFiles(files);
+      closePasteModal();
     });
 
     $('#docList').addEventListener('click', async (e) => {
@@ -1076,19 +1421,18 @@
         renderOps();
         toast(res.ingested ? `已删除语料：${name}（Wiki 内容仍在，可“全量重建”清除）` : `已删除文档：${name}`, 5000);
         if (res.ingested) refreshScenes();
+        if (!state.activeSession) renderChat();
       } catch (err) {
         toast('删除失败：' + err.message);
         btn.disabled = false;
       }
     });
 
-    $('#updateBtn').addEventListener('click', () => {
-      startJob(state.meta && state.meta.pages <= 1 ? 'build' : 'update');
-    });
+    $('#updateBtn').addEventListener('click', () => manualIngest('update'));
 
     $('#rebuildBtn').addEventListener('click', () => {
       if (!confirm('将用当前场景的全部语料清空并重建 Wiki（重建前会自动创建快照）。确定继续？')) return;
-      startJob('rebuild');
+      manualIngest('rebuild');
     });
 
     $('#snapList').addEventListener('click', async (e) => {
@@ -1099,6 +1443,7 @@
         btn.disabled = true;
         await postJSON(sceneUrl(`/snapshots/${encodeURIComponent(btn.dataset.snap)}/restore`), {});
         toast('已恢复快照');
+        closeOpsModal();
         await loadScene(state.sceneId);
         await handleRoute();
       } catch (err) {
@@ -1107,6 +1452,12 @@
         btn.disabled = false;
       }
     });
+  }
+
+  function bindModes() {
+    $('#modeChat').addEventListener('click', () => switchMode('chat'));
+    $('#modeUpdate').addEventListener('click', () => switchMode('update'));
+    $('#opsBtn').addEventListener('click', () => switchMode('update'));
   }
 
   /* ------------------------------------------------------------------ scene modal */
@@ -1135,7 +1486,8 @@
   }
   function closeSceneModal() {
     $('#sceneModal').classList.add('hidden');
-    if (!state.mapOpen) document.body.style.overflow = '';
+    if (!$('#opsModal').classList.contains('hidden') || !$('#pasteModal').classList.contains('hidden') || state.mapOpen) return;
+    document.body.style.overflow = '';
   }
 
   function bindSceneModal() {
@@ -1210,6 +1562,7 @@
     state.docSlug = null;
     state.activeSession = null;
     state.sessions = [];
+    state.pendingFiles = [];
     state.meta = null;
   }
 
@@ -1218,7 +1571,9 @@
   function hideMapView() {
     $('#mapView').classList.add('hidden');
     state.mapOpen = false;
-    if ($('#sceneModal').classList.contains('hidden')) document.body.style.overflow = '';
+    if ($('#sceneModal').classList.contains('hidden') && $('#opsModal').classList.contains('hidden') && $('#pasteModal').classList.contains('hidden')) {
+      document.body.style.overflow = '';
+    }
   }
 
   async function showMapView() {
@@ -1255,6 +1610,8 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('#sceneModal').classList.contains('hidden')) { closeSceneModal(); return; }
+      if (!$('#pasteModal').classList.contains('hidden')) { closePasteModal(); return; }
+      if (!$('#opsModal').classList.contains('hidden')) { closeOpsModal(); return; }
       if (!$('#mapView').classList.contains('hidden')) closeMap();
     });
   }

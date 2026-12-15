@@ -476,6 +476,32 @@ def api_delete_session(sid: str, session_id: str):
     return {"deleted": session_id, "sessions": scenes.list_sessions(sid)}
 
 
+@app.post("/api/scenes/{sid}/sessions/ingest")
+def api_ingest_session(sid: str, payload: dict):
+    """Create an ingest session + start the build/update job for it.
+
+    Body: {"docs": [...saved docs...], "doc_errors": [...], "note": "...",
+           "action": "auto" | "update" | "rebuild"}
+    """
+    paths = _paths(sid)
+    docs = payload.get("docs") or []
+    doc_errors = payload.get("doc_errors") or []
+    note = str(payload.get("note") or "").strip()
+    action = payload.get("action") or "auto"
+    if action not in ("auto", "update", "rebuild"):
+        raise HTTPException(400, "未知的操作类型")
+    before = scenes.wiki_page_info(sid)
+    try:
+        job = scenes.start_job(sid, action)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(400, str(exc))
+    sess = scenes.create_ingest_session(sid, docs=docs, errors=doc_errors, note=note,
+                                       job=job, before=before)
+    if job.get("state") != "running":
+        sess = scenes.finalize_ingest_job(sid, job) or sess
+    return {"session": sess, "session_id": sess["id"], "job": job}
+
+
 @app.get("/api/scenes/{sid}/queries")
 def api_queries(sid: str, limit: int = 12):
     _paths(sid)
