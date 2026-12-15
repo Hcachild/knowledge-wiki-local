@@ -700,12 +700,34 @@
       const files = Array.from(e.target.files || []);
       e.target.value = '';
       if (!files.length) return;
-      const items = [];
-      for (const f of files) {
-        const text = await f.text();
-        items.push({ name: f.name, content: text });
+      const sid = state.sceneId;
+      const fd = new FormData();
+      files.forEach((f) => fd.append('files', f, f.name));
+      toast(`正在转换并导入 ${files.length} 个文件…`, 8000);
+      try {
+        const res = await fetch(`/api/scenes/${encodeURIComponent(sid)}/docs/upload`, {
+          method: 'POST',
+          body: fd,
+        });
+        let data = {};
+        try { data = await res.json(); } catch (_) { /* ignore */ }
+        if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+        if (state.sceneId !== sid) return;
+        state.docs = data.docs || [];
+        state.pending = data.pending || 0;
+        renderOps();
+        const saved = data.saved || [];
+        if (saved.length) {
+          toast(`已导入 ${saved.length} 篇：` + saved.slice(0, 2).map((s) => `${s.source} → ${s.name}`).join('；')
+            + (saved.length > 2 ? ' 等' : ''), 6000);
+        }
+        const errors = data.errors || [];
+        if (errors.length) {
+          alert('以下文件导入失败：\n' + errors.map((x) => `- ${x.source}：${x.error}`).join('\n'));
+        }
+      } catch (err) {
+        toast('上传失败：' + err.message, 6000);
       }
-      await addDocs(items);
     });
 
     $('#updateBtn').addEventListener('click', () => {

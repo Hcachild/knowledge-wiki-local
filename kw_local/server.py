@@ -8,11 +8,11 @@ import re
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import scenes
+from . import convert, scenes
 from .ask import ask as run_ask
 from .config import Settings
 
@@ -405,6 +405,36 @@ def api_add_doc(sid: str, payload: dict):
         raise HTTPException(400, str(exc))
     docs = scenes.doc_states(sid)
     return {"saved": saved, "docs": docs, "pending": sum(1 for d in docs if d["state"] != "ingested")}
+
+
+@app.post("/api/scenes/{sid}/docs/upload")
+async def api_upload_docs(sid: str, files: list[UploadFile] = File(...)):
+    """Upload Word / Excel / PowerPoint / PDF / CSV / HTML / text files.
+
+    Each file is converted to provenance-stamped plain text and written into
+    the scene's corpus as ``<stem>.txt``. Per-file conversion failures are
+    reported in ``errors`` without failing the whole request.
+    """
+    _paths(sid)
+    saved: list[dict] = []
+    errors: list[dict] = []
+    for upload in files:
+        original = upload.filename or "document"
+        try:
+            data = await upload.read()
+            converted, text, fmt = convert.convert_file(original, data)
+            state = scenes.add_document(sid, converted, text)
+            saved.append({"name": state["name"], "source": original,
+                          "chars": state["chars"], "format": fmt})
+        except (convert.ConversionError, ValueError) as exc:
+            errors.append({"source": original, "error": str(exc)})
+        except Exception as exc:  # noqa: BLE001
+            errors.append({"source": original, "error": f"{type(exc).__name__}: {exc}"})
+        finally:
+            await upload.close()
+    docs = scenes.doc_states(sid)
+    return {"saved": saved, "errors": errors, "docs": docs,
+            "pending": sum(1 for d in docs if d["state"] != "ingested")}
 
 
 @app.post("/api/scenes/{sid}/update")

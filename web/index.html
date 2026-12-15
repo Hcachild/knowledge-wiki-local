@@ -101,11 +101,11 @@
         </div>
 
         <div class="ops-block">
-          <div class="ops-label">添加新文档 —— 更新时只处理新文档，并合并进现有 wiki</div>
+          <div class="ops-label">添加新文档 —— 支持 Word / Excel / PPT / PDF / CSV / HTML / 文本；更新时只处理新文档，并合并进现有 wiki</div>
           <input id="docName" class="ops-input" placeholder="文件名，如 补录-2026Q1.txt">
           <textarea id="docText" class="ops-textarea" rows="3" placeholder="粘贴文档正文；若首行不是 [SOURCE: ...]，会自动补上出处头"></textarea>
           <div class="ops-row">
-            <label class="file-label">选择文件<input id="docFile" type="file" accept=".txt,.md,.text" multiple hidden></label>
+            <label class="file-label">选择文件（Word / Excel / PPT / PDF…）<input id="docFile" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.html,.htm,.docx,.xlsx,.xlsm,.pptx,.pdf" multiple hidden></label>
             <button id="docAddBtn" type="button" class="mini-btn">添加文档</button>
           </div>
         </div>

@@ -59,6 +59,22 @@ scenes/<id>/
 
 任务在后台线程运行，界面每 1.5 秒轮询 `GET /api/scenes/{id}/job`，展示当前阶段（抽取/补缺/核对/整理）、进度条和日志；完成后自动刷新目录与页面。
 
+## 支持的文档格式
+
+添加语料时可上传：
+
+| 格式 | 扩展名 | 转换方式 |
+|---|---|---|
+| Word | `.docx` | 段落与表格按原顺序提取，表格转 `| 单元格 | … |` 行 |
+| Excel | `.xlsx` / `.xlsm` | 每个工作表一节，行转管道分隔文本；超过 4000 行截断，超过 80 列截断 |
+| PowerPoint | `.pptx` | 每页幻灯片一节，文本框与表格 |
+| PDF | `.pdf` | 按页提取文本（`## 第 N 页`）；**扫描件无文本层会拒绝并提示先 OCR** |
+| CSV / TSV | `.csv` / `.tsv` | 行转管道分隔文本 |
+| HTML | `.html` / `.htm` | 去标签取正文，忽略 script/style |
+| 纯文本 | `.txt` / `.md` / `.markdown` | 直接入库；已有 `[SOURCE: ...]` 则保留 |
+
+每个转换后的 `.txt` 首行自动带上 `[SOURCE: 原文件名 | format: 原格式 | converted: 日期]`，原文件名（去扩展名）作为文档 slug 来源。上传入口：界面“选择文件”，或 `POST /api/scenes/{id}/docs/upload`（multipart 字段 `files`，可多个）。旧 `.doc` / `.xls` 不支持，需先另存为 `.docx` / `.xlsx`；单文件上限 40 MB。
+
 ## Web 界面
 
 ```bash
@@ -85,7 +101,8 @@ python -m uvicorn kw_local.server:app --port 8765 # 等价写法
 | GET | `/api/scenes/{id}/tree` · `page/{slug}` · `search?q=` · `graph` | 读取与检索 |
 | POST | `/api/scenes/{id}/ask` | 检索问答（记录提问历史） |
 | GET | `/api/scenes/{id}/queries` | 最近提问 |
-| GET/POST | `/api/scenes/{id}/docs` | 列出文档状态 / 添加文档（自动补 `[SOURCE: ...]` 头） |
+| GET/POST | `/api/scenes/{id}/docs` | 列出文档状态 / 添加粘贴文本（自动补 `[SOURCE: ...]` 头） |
+| POST | `/api/scenes/{id}/docs/upload` | 上传 Word/Excel/PPT/PDF/CSV/HTML/文本（multipart `files`），服务端转纯文本入库 |
 | POST | `/api/scenes/{id}/update` | 启动任务：`{"kind":"auto"\|"build"\|"update"\|"rebuild"}` |
 | GET | `/api/scenes/{id}/job` | 当前/最近任务的状态、阶段、日志 |
 | GET | `/api/scenes/{id}/snapshots` · POST `.../{snap}/restore` | 快照列表 / 恢复快照 |
@@ -103,6 +120,7 @@ kw_local/
   build.py      extract → resolve → analyze → organize（支持增量 files 与进度事件）
   ask.py        只读查询
   scenes.py     场景、manifest、快照、后台任务、提问记录
+  convert.py    Word/Excel/PPT/PDF/CSV/HTML → 带出处头的纯文本
   translate_wiki.py  把 wiki 逐页翻译成中文（校验 wikilink / 出处 / frontmatter）
   server.py     FastAPI 后端（场景化接口）
 run_build.py    构建/更新 CLI（--scene）
@@ -177,7 +195,8 @@ python run_ask.py --scene squarespace-permira "What was the per-share cash consi
 - 模型偶尔会把 `metrics/<doc_slug>.md` 的 slug 写成下划线，与 schema 的连字符规则冲突；organizer 阶段会修一部分，不保证全修。
 - 并发写同一实体页没有锁，靠 prompt 里的「写完读回再合并」兜底。
 - 增量更新依赖文档 sha：修改已有文档会整篇重新抽取，可能产生重复事实，靠 organizer 合并。
-- 输入文档只支持纯文本（`.txt` / 粘贴文本）；PDF/Word 请先自行转文本。
+- 扫描版 PDF 没有文本层，导入会报错，需要先做 OCR；旧版 `.doc` / `.xls` 需另存为 `.docx` / `.xlsx`；Word/PPT 中的图片、图表文字不提取。
+- 大表格（Excel/CSV）超过 4000 行或 80 列会截断；超大文件建议拆分后导入。
 - 复用自上游的 prompt 仍带并购语境（角色设定里的 Squarespace/Permira、`escalations.md` 称“红旗清单”）；用于非并购语料时可能出现“与本 deal 的关系”这类句子，可自行改写 `prompts.py` 中的角色描述。
 - 输出质量依赖模型对长 schema 的服从度，换模型需要重测。
 
