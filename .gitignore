@@ -1,0 +1,19 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# run artifacts
+runs/
+*.log
+
+# scratch
+corpus_smoke/
+wiki_smoke/
+
+# generated split parts of oversized source documents
+corpus/*.part*.txt
